@@ -358,3 +358,26 @@ func TestFleetEndpoint_teamOrderKey(t *testing.T) {
 		}
 	}
 }
+
+// Fleet 5 parses the identifier as a number, so leading zeros still match a
+// host ID; only a match on the host's own fields counts.
+func TestMatchedByHostID(t *testing.T) {
+	cases := []struct {
+		host       Host
+		identifier string
+		want       bool
+	}{
+		{Host{ID: 123}, "123", true},
+		{Host{ID: 123}, "0123", true},
+		{Host{ID: 123, HardwareSerial: "0123"}, "0123", false},
+		{Host{ID: 123, Hostname: "123"}, "123", false},
+		{Host{ID: 123}, "124", false},
+		{Host{ID: 123}, "abc", false},
+		{Host{ID: 123}, "+123", false},
+	}
+	for _, tc := range cases {
+		if got := matchedByHostID(&tc.host, tc.identifier); got != tc.want {
+			t.Errorf("matchedByHostID(%+v, %q) = %v, want %v", tc.host, tc.identifier, got, tc.want)
+		}
+	}
+}

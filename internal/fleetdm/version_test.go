@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestClient_GetVersion(t *testing.T) {
@@ -142,7 +143,7 @@ func TestClient_ServerVersion_overrideIsFallback(t *testing.T) {
 		if !client.isFleet5(context.Background()) {
 			t.Errorf("%d: isFleet5 = false; want the 5.0.0 override", code)
 		}
-		if client.versionUnknown {
+		if client.versionUnknown.Load() {
 			t.Errorf("%d: the override makes the version known", code)
 		}
 	}
@@ -180,8 +181,8 @@ func TestClient_isFleet5(t *testing.T) {
 			if got := client.isFleet5(context.Background()); got != tc.want {
 				t.Errorf("isFleet5 = %v, want %v", got, tc.want)
 			}
-			if client.versionUnknown != tc.wantUnknown {
-				t.Errorf("versionUnknown = %v, want %v", client.versionUnknown, tc.wantUnknown)
+			if client.versionUnknown.Load() != tc.wantUnknown {
+				t.Errorf("versionUnknown = %v, want %v", client.versionUnknown.Load(), tc.wantUnknown)
 			}
 		})
 	}
@@ -195,7 +196,7 @@ func TestClient_isFleet5_unreadableVersionAssumesFleet4(t *testing.T) {
 	if client.isFleet5(context.Background()) {
 		t.Fatal("isFleet5 = true for an unreadable version; want false")
 	}
-	if !client.versionUnknown {
+	if !client.versionUnknown.Load() {
 		t.Error("versionUnknown should record the assumption")
 	}
 }
@@ -217,7 +218,8 @@ func TestClient_upgradeHint(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			client := &Client{versionUnknown: tc.unknown}
+			client := &Client{}
+			client.versionUnknown.Store(tc.unknown)
 			e := client.apiError(tc.status, tc.body)
 			if got := strings.Contains(e.Error(), "server_version"); got != tc.wantHint {
 				t.Errorf("hint present = %v, want %v: %s", got, tc.wantHint, e.Error())
@@ -243,5 +245,41 @@ func TestNewClient_rejectsInvalidServerVersion(t *testing.T) {
 		if _, err := NewClient(ClientConfig{ServerAddress: "https://fleet.invalid", APIKey: "k", ServerVersion: v}); err == nil {
 			t.Errorf("expected %q to be rejected", v)
 		}
+	}
+}
+
+// A 410 or 422 from /version must not deadlock: building that error reads the
+// version state the lookup is holding.
+func TestClient_isFleet5_versionRejectedDoesNotHang(t *testing.T) {
+	for _, code := range []int{http.StatusGone, http.StatusUnprocessableEntity} {
+		status, calls := code, 0
+		client := versionServer(t, &status, "", &calls)
+		done := make(chan bool, 1)
+		go func() { done <- client.isFleet5(context.Background()) }()
+		select {
+		case got := <-done:
+			if got {
+				t.Errorf("%d: isFleet5 = true; want the Fleet 4 assumption", code)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("%d: isFleet5 hung on a rejected version lookup", code)
+		}
+	}
+}
+
+// A later successful lookup clears the Fleet 4 assumption a transient failure
+// made, so the upgrade hint isn't added to errors from then on.
+func TestClient_isFleet5_unknownClearsOnSuccess(t *testing.T) {
+	status, calls := http.StatusInternalServerError, 0
+	client := versionServer(t, &status, "5.0.0", &calls)
+	if client.isFleet5(context.Background()) || !client.versionUnknown.Load() {
+		t.Fatal("a failed lookup should assume Fleet 4 and record it")
+	}
+	status = http.StatusOK
+	if !client.isFleet5(context.Background()) {
+		t.Fatal("isFleet5 = false after the lookup succeeded")
+	}
+	if client.versionUnknown.Load() {
+		t.Error("versionUnknown should clear once the version is known")
 	}
 }

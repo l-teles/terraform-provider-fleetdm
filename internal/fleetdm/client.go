@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -57,8 +58,9 @@ type Client struct {
 	cachedVersion string
 	// versionErr is a lookup refusal, kept so later calls don't repeat it.
 	versionErr error
-	// versionUnknown records that a request assumed Fleet 4 without knowing.
-	versionUnknown bool
+	// versionUnknown records that the last version check assumed Fleet 4. It
+	// isn't guarded by versionMu: the error path of the lookup itself reads it.
+	versionUnknown atomic.Bool
 }
 
 // ClientConfig holds configuration options for creating a new Client.

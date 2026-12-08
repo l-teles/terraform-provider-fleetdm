@@ -371,9 +371,10 @@ func (c *Client) GetHostByIdentifier(ctx context.Context, identifier string) (*H
 
 // matchedByHostID reports whether Fleet 5 resolved a numeric identifier as a
 // host ID (it tries that first) rather than as the host's serial number, UUID
-// or hostname.
+// or hostname. It parses the identifier as Fleet does, so "0123" is ID 123.
 func matchedByHostID(h *Host, identifier string) bool {
-	if strconv.Itoa(h.ID) != identifier {
+	id, err := strconv.ParseUint(identifier, 10, 32)
+	if err != nil || h.ID < 0 || id != uint64(h.ID) {
 		return false
 	}
 	for _, v := range []string{h.HardwareSerial, h.UUID, h.Hostname} {

@@ -89,12 +89,11 @@ func (c *Client) isFleet5(ctx context.Context) bool {
 	v, err := c.ServerVersion(ctx)
 	if err == nil {
 		if major, _, ok := ParseMajorMinor(v); ok && major >= 1 {
+			c.versionUnknown.Store(false)
 			return major >= 5
 		}
 	}
-	c.versionMu.Lock()
-	c.versionUnknown = true
-	c.versionMu.Unlock()
+	c.versionUnknown.Store(true)
 	return false
 }
 
@@ -117,12 +116,9 @@ func (c *Client) upgradeHint(e *APIError, body []byte) {
 	if e.StatusCode != http.StatusGone && e.StatusCode != http.StatusUnprocessableEntity {
 		return
 	}
-	c.versionMu.Lock()
-	unknown := c.versionUnknown
-	c.versionMu.Unlock()
-	if unknown && bytes.Contains(body, []byte(fleet5UpgradeMarker)) {
+	if c.versionUnknown.Load() && bytes.Contains(body, []byte(fleet5UpgradeMarker)) {
 		e.Hint = "The provider couldn't read the Fleet server version and sent a Fleet 4 request. " +
-			"If this server runs Fleet 5, allow the \"Get Fleet version\" endpoint for this API user " +
-			"or set the provider's server_version."
+			"If this server runs Fleet 5, check that this API user may call the \"Get Fleet version\" " +
+			"endpoint, or set the provider's server_version."
 	}
 }
