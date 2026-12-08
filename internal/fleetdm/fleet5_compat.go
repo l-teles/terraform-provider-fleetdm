@@ -63,9 +63,19 @@ const (
 	windowsMLAKey       = "windows_managed_local_account_enabled"
 )
 
-// skippedSubtrees are left byte-for-byte as sent or received: agent options
-// are the user's own JSON, and no Fleet rename reaches into them.
-var skippedSubtrees = []string{"agent_options"}
+// walkedKeys are the only keys walkJSON descends into: the scopes the rules
+// act on and the response wrappers around them. Everything else, including
+// agent options (the user's own JSON), stays byte-for-byte as sent or received.
+var walkedKeys = []string{
+	"config", "fleet", "fleets", "team", "teams", "settings",
+	"mdm", "server_settings", "org_info", "webhook_settings", "failing_policies_webhook",
+	"setup_experience", "macos_setup", "windows_settings",
+}
+
+// maxWalkDepth bounds the walk: each level re-encodes its subtree, so an
+// unbounded walk over a deeply nested response would use memory quadratic in
+// its depth. Fleet's own bodies are at most a few levels deep.
+const maxWalkDepth = 8
 
 func ruleMatches(r fleet5KeyRule, scope string) bool {
 	return slices.Contains(r.scopes, scope)
@@ -117,8 +127,12 @@ type objectFn func(obj jsonObject, scope string) error
 // walkJSON applies fn to every object in raw, innermost first, and returns
 // the re-encoded document. Values that aren't objects or arrays are kept as is.
 func walkJSON(raw json.RawMessage, scope string, fn objectFn) (json.RawMessage, error) {
+	return walkJSONDepth(raw, scope, 0, fn)
+}
+
+func walkJSONDepth(raw json.RawMessage, scope string, depth int, fn objectFn) (json.RawMessage, error) {
 	trimmed := bytes.TrimSpace(raw)
-	if len(trimmed) == 0 {
+	if len(trimmed) == 0 || depth > maxWalkDepth {
 		return raw, nil
 	}
 	switch trimmed[0] {
@@ -128,10 +142,10 @@ func walkJSON(raw json.RawMessage, scope string, fn objectFn) (json.RawMessage, 
 			return nil, err
 		}
 		for k, v := range obj {
-			if slices.Contains(skippedSubtrees, k) {
+			if !slices.Contains(walkedKeys, k) {
 				continue
 			}
-			out, err := walkJSON(v, k, fn)
+			out, err := walkJSONDepth(v, k, depth+1, fn)
 			if err != nil {
 				return nil, err
 			}
@@ -147,7 +161,7 @@ func walkJSON(raw json.RawMessage, scope string, fn objectFn) (json.RawMessage, 
 			return nil, err
 		}
 		for i, v := range arr {
-			out, err := walkJSON(v, scope, fn)
+			out, err := walkJSONDepth(v, scope, depth+1, fn)
 			if err != nil {
 				return nil, err
 			}
