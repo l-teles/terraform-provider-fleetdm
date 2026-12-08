@@ -8,7 +8,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync"
 	"testing"
 )
@@ -164,14 +163,14 @@ func TestFleetKey_noTeamKeyNeedsNoVersion(t *testing.T) {
 	}
 }
 
-func TestFleetKey_unknownVersionFailsTeamRequests(t *testing.T) {
-	client, reqs, _ := recordingServer(t, "", `{}`)
-	_, err := client.ListScripts(context.Background(), intPtr(1))
-	if err == nil || !strings.Contains(err.Error(), "server_version") {
-		t.Fatalf("expected an error pointing at server_version, got %v", err)
+// An unreadable version sends the Fleet 4 request unchanged.
+func TestFleetKey_unknownVersionSendsFleet4Request(t *testing.T) {
+	client, reqs, _ := recordingServer(t, "", `{"scripts":[]}`)
+	if _, err := client.ListScripts(context.Background(), intPtr(1)); err != nil {
+		t.Fatalf("ListScripts: %v", err)
 	}
-	if len(*reqs) != 0 {
-		t.Errorf("no request should reach Fleet with a guessed key, got %d", len(*reqs))
+	if len(*reqs) != 1 || (*reqs)[0].Query["team_id"][0] != "1" || (*reqs)[0].Query["fleet_id"] != nil {
+		t.Errorf("want the Fleet 4 team_id parameter, got %+v", *reqs)
 	}
 }
 
@@ -310,5 +309,52 @@ func TestCreateConfigProfile_deprecatedLabels(t *testing.T) {
 	}
 	if got := (*reqs)[0].Form["labels_include_all"]; len(got) != 1 || got[0] != "c" {
 		t.Errorf("want labels_include_all=[c], got %v", (*reqs)[0].Form)
+	}
+}
+
+// Fleet 5 tries a numeric identifier as a host ID first, so a host found that
+// way must also carry the identifier, or it is a different host.
+func TestGetHostByIdentifier_fleet5NumericIdentifier(t *testing.T) {
+	cases := []struct {
+		name    string
+		respond string
+		wantErr bool
+	}{
+		{"matched by host ID only", `{"host":{"id":1001,"hardware_serial":"C02XYZ","hostname":"mac-1"}}`, true},
+		{"numeric serial", `{"host":{"id":1001,"hardware_serial":"1001"}}`, false},
+		{"numeric hostname", `{"host":{"id":1001,"hostname":"1001"}}`, false},
+		{"different ID", `{"host":{"id":7,"hardware_serial":"1001"}}`, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, _, _ := recordingServer(t, "5.0.0", tc.respond)
+			_, err := client.GetHostByIdentifier(context.Background(), "1001")
+			if (err != nil) != tc.wantErr {
+				t.Errorf("err = %v, wantErr %v", err, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestGetHostByIdentifier_fleet4PathEscaped(t *testing.T) {
+	client, reqs, _ := recordingServer(t, "4.95.0", `{"host":{"id":3}}`)
+	if _, err := client.GetHostByIdentifier(context.Background(), "x?team_id=5"); err != nil {
+		t.Fatalf("GetHostByIdentifier: %v", err)
+	}
+	r := (*reqs)[0]
+	if r.Path != "/api/v1/fleet/hosts/identifier/x?team_id=5" || len(r.Query) != 0 {
+		t.Errorf("identifier must stay in the path, got path %q query %v", r.Path, r.Query)
+	}
+}
+
+func TestFleetEndpoint_teamOrderKey(t *testing.T) {
+	for version, want := range map[string]string{"4.95.0": "team_name", "5.0.0": "fleet_name"} {
+		client, reqs, _ := recordingServer(t, version, `{"hosts":[]}`)
+		if err := client.Get(context.Background(), "/hosts?order_key=team_name&per_page=5", nil, nil); err != nil {
+			t.Fatalf("%s: Get: %v", version, err)
+		}
+		if got := (*reqs)[0].Query["order_key"][0]; got != want {
+			t.Errorf("%s: order_key = %q, want %q", version, got, want)
+		}
 	}
 }

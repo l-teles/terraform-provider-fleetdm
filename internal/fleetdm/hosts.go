@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -239,10 +240,7 @@ func (c *Client) ListHosts(ctx context.Context, opts ListHostsOptions) ([]Host, 
 	// Fleet 5 removed the software_id and bootstrap_package filter names.
 	softwareIDKey, bootstrapKey := "software_id", "bootstrap_package"
 	if opts.SoftwareID > 0 || opts.BootstrapPackage != "" {
-		five, err := c.isFleet5(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("failed to list hosts: %w", err)
-		}
+		five := c.isFleet5(ctx)
 		if five {
 			softwareIDKey, bootstrapKey = "software_version_id", "macos_bootstrap_package"
 		}
@@ -355,18 +353,33 @@ func (c *Client) GetHostByIdentifier(ctx context.Context, identifier string) (*H
 		Host Host `json:"host"`
 	}
 
-	five, err := c.isFleet5(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get host by identifier %q: %w", identifier, err)
-	}
-	endpoint := fmt.Sprintf("/hosts/identifier/%s", identifier)
+	five := c.isFleet5(ctx)
+	endpoint := "/hosts/identifier/" + url.PathEscape(identifier)
 	if five {
 		endpoint = "/hosts/" + url.PathEscape(identifier)
 	}
-	err = c.Get(ctx, endpoint, nil, &response)
-	if err != nil {
+	if err := c.Get(ctx, endpoint, nil, &response); err != nil {
 		return nil, fmt.Errorf("failed to get host by identifier %q: %w", identifier, err)
+	}
+	if five && matchedByHostID(&response.Host, identifier) {
+		return nil, fmt.Errorf("failed to get host by identifier %q: Fleet 5 matched host ID %d rather than a host "+
+			"with that serial number, UUID or hostname", identifier, response.Host.ID)
 	}
 
 	return &response.Host, nil
+}
+
+// matchedByHostID reports whether Fleet 5 resolved a numeric identifier as a
+// host ID (it tries that first) rather than as the host's serial number, UUID
+// or hostname.
+func matchedByHostID(h *Host, identifier string) bool {
+	if strconv.Itoa(h.ID) != identifier {
+		return false
+	}
+	for _, v := range []string{h.HardwareSerial, h.UUID, h.Hostname} {
+		if strings.EqualFold(v, identifier) {
+			return false
+		}
+	}
+	return true
 }
