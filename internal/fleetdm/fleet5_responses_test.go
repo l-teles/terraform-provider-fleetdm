@@ -52,8 +52,10 @@ func TestFleetIDResponses(t *testing.T) {
 func TestSoftwareTitle_packagesStandInForRemovedObjects(t *testing.T) {
 	// Fleet 5 sends only the lists.
 	var t5 SoftwareTitle
-	body := `{"id":3,"packages":[{"name":"first.pkg","version":"1.0","self_service":true},{"name":"second.pkg"}],
-		"app_store_apps":[{"app_store_id":"111","platform":"ios","vpp_token":{"id":4}},{"app_store_id":"222"}]}`
+	// Fleet 5 app_store_apps entries carry the latest version as "version"
+	// and the version's display name as "name" (server/fleet/vpp.go at 5.0.0).
+	body := `{"id":3,"name":"Example App","packages":[{"name":"first.pkg","version":"1.0","self_service":true},{"name":"second.pkg"}],
+		"app_store_apps":[{"app_store_id":"111","platform":"ios","version":"4.2.1","name":"4.2.1 (900)","vpp_token":{"id":4}},{"app_store_id":"222"}]}`
 	if err := json.Unmarshal([]byte(body), &t5); err != nil {
 		t.Fatal(err)
 	}
@@ -62,6 +64,9 @@ func TestSoftwareTitle_packagesStandInForRemovedObjects(t *testing.T) {
 	}
 	if t5.AppStoreApp == nil || t5.AppStoreApp.AdamID != "111" || t5.AppStoreApp.VPPToken == nil || t5.AppStoreApp.VPPToken.ID != 4 {
 		t.Errorf("the first-added app must stand in for app_store_app: %+v", t5.AppStoreApp)
+	}
+	if t5.AppStoreApp != nil && (t5.AppStoreApp.LatestVersion != "4.2.1" || t5.AppStoreApp.Name != "Example App") {
+		t.Errorf("want latest version 4.2.1 and the title's name, got %q / %q", t5.AppStoreApp.LatestVersion, t5.AppStoreApp.Name)
 	}
 
 	// Fleet 4 also sends the objects, which are kept.

@@ -66,11 +66,21 @@ func (t *SoftwareTitle) UnmarshalJSON(data []byte) error {
 		t.SoftwarePackage = &pkg
 	}
 	if t.AppStoreApp == nil && len(wire.AppStoreApps) > 0 {
-		var app AppStoreAppInfo
+		// Fleet 5 entries name the latest version "version" and use "name"
+		// for the version's display name; the app's name is the title's.
+		var app struct {
+			AppStoreAppInfo
+			Version string `json:"version"`
+		}
 		if err := json.Unmarshal(wire.AppStoreApps[0], &app); err != nil {
 			return fmt.Errorf("decoding software title app_store_apps: %w", err)
 		}
-		t.AppStoreApp = &app
+		info := app.AppStoreAppInfo
+		if info.LatestVersion == "" {
+			info.LatestVersion = app.Version
+		}
+		info.Name = t.Name
+		t.AppStoreApp = &info
 	}
 	return nil
 }
