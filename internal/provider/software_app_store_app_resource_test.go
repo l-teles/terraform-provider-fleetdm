@@ -211,6 +211,8 @@ func TestAccSoftwareAppStoreAppResource_basic(t *testing.T) {
 			})
 		case r.URL.Path == "/api/v1/fleet/software/titles/100/available_for_install" && r.Method == http.MethodDelete:
 			w.WriteHeader(http.StatusNoContent)
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
 		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
 			// Delete handler enumerates policies to detach install_software
 			// automation before issuing the DELETE.

@@ -1761,6 +1761,7 @@ func testAccPolicyAutomationMockConfig(serverURL, description, automation string
 	return fmt.Sprintf(`
 provider "fleetdm" {
   server_address = %[1]q
+  server_version = "4.95.0"
   api_key        = "test-token"
 }
 
@@ -1887,6 +1888,7 @@ func TestAccPolicyResource_packageAndProfileValidators(t *testing.T) {
 		return `
 provider "fleetdm" {
   server_address = "http://127.0.0.1:1"
+  server_version = "4.95.0"
   api_key        = "test-token"
 }
 
@@ -2217,6 +2219,7 @@ func TestAccPolicyResource_patchDeadlineNotEchoedMock(t *testing.T) {
 				Config: fmt.Sprintf(`
 provider "fleetdm" {
   server_address = %q
+  server_version = "4.95.0"
   api_key        = "test-token"
 }
 

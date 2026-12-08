@@ -92,6 +92,8 @@ func TestAccSoftwareCustomPackageResource_basic(t *testing.T) {
 			})
 		case r.URL.Path == "/api/v1/fleet/software/titles/42/available_for_install" && r.Method == http.MethodDelete:
 			w.WriteHeader(http.StatusNoContent)
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
 		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
 			// Delete handler enumerates policies to detach install_software /
 			// patch_software automation before issuing the DELETE. CI's
@@ -166,6 +168,8 @@ func TestAccSoftwareCustomPackageResource_omittedScriptsNoDiff(t *testing.T) {
 			})
 		case r.URL.Path == "/api/v1/fleet/software/titles/43/available_for_install" && r.Method == http.MethodDelete:
 			w.WriteHeader(http.StatusNoContent)
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
 		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
 		default:

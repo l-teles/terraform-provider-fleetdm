@@ -754,6 +754,8 @@ func (r *PolicyResource) Create(ctx context.Context, req resource.CreateRequest,
 		LabelsExcludeAny:             stringSetToSlice(ctx, data.LabelsExcludeAny, &resp.Diagnostics),
 		LabelsIncludeAll:             stringSetToSlice(ctx, data.LabelsIncludeAll, &resp.Diagnostics),
 		LabelsExcludeAll:             stringSetToSlice(ctx, data.LabelsExcludeAll, &resp.Diagnostics),
+		CalendarEventsEnabled:        boolKnownTrue(data.CalendarEventsEnabled),
+		ConditionalAccessEnabled:     boolKnownTrue(data.ConditionalAccessEnabled),
 	}
 	if resp.Diagnostics.HasError() {
 		return
