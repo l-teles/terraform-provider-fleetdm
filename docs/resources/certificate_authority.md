@@ -417,7 +417,7 @@ resource "fleetdm_certificate_authority" "digicert" {
     certificate_seat_id     = "$FLEET_VAR_HOST_HARDWARE_SERIAL"
 
     certificate_user_principal_names = [
-      "$FLEET_VAR_HOST_END_USER_EMAIL_IDP",
+      "$FLEET_VAR_HOST_END_USER_IDP_USERNAME",
     ]
   }
 }
