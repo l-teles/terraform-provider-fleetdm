@@ -246,3 +246,66 @@ func TestFleetKey_teamNameQueryParam(t *testing.T) {
 		t.Errorf("want fleet_name and per_page, got %v", q)
 	}
 }
+
+func TestListHosts_removedFilterNames(t *testing.T) {
+	cases := map[string]struct{ software, bootstrap string }{
+		"4.95.0": {"software_id", "bootstrap_package"},
+		"5.0.0":  {"software_version_id", "macos_bootstrap_package"},
+	}
+	for version, want := range cases {
+		client, reqs, _ := recordingServer(t, version, `{"hosts":[]}`)
+		if _, err := client.ListHosts(context.Background(), ListHostsOptions{SoftwareID: 5, BootstrapPackage: "pending"}); err != nil {
+			t.Fatalf("%s: ListHosts: %v", version, err)
+		}
+		q := (*reqs)[0].Query
+		if len(q[want.software]) != 1 || q[want.software][0] != "5" || len(q[want.bootstrap]) != 1 || q[want.bootstrap][0] != "pending" {
+			t.Errorf("%s: want %s and %s, got %v", version, want.software, want.bootstrap, q)
+		}
+	}
+
+	// software_version_id wins over the old alias on Fleet 5.
+	client, reqs, _ := recordingServer(t, "5.0.0", `{"hosts":[]}`)
+	if _, err := client.ListHosts(context.Background(), ListHostsOptions{SoftwareID: 5, SoftwareVersionID: 6}); err != nil {
+		t.Fatal(err)
+	}
+	if got := (*reqs)[0].Query["software_version_id"]; len(got) != 1 || got[0] != "6" {
+		t.Errorf("want software_version_id=6 only, got %v", (*reqs)[0].Query)
+	}
+
+	// Filters without a removed name need no version lookup.
+	client, _, versionCalls := recordingServer(t, "", `{"hosts":[]}`)
+	if _, err := client.ListHosts(context.Background(), ListHostsOptions{Status: "online"}); err != nil {
+		t.Fatal(err)
+	}
+	if *versionCalls != 0 {
+		t.Errorf("unexpected version lookups: %d", *versionCalls)
+	}
+}
+
+func TestCreateConfigProfile_deprecatedLabels(t *testing.T) {
+	for version, want := range map[string]string{"4.95.0": "labels", "5.0.0": "labels_include_all"} {
+		client, reqs, _ := recordingServer(t, version, `{"profile_uuid":"u"}`)
+		_, err := client.CreateConfigProfile(context.Background(), &CreateConfigProfileRequest{
+			Filename: "p.mobileconfig", Profile: []byte("x"), Labels: []string{"a", "b"},
+		})
+		if err != nil {
+			t.Fatalf("%s: CreateConfigProfile: %v", version, err)
+		}
+		form := (*reqs)[0].Form
+		if len(form[want]) != 2 || (want == "labels" && form["labels_include_all"] != nil) || (want != "labels" && form["labels"] != nil) {
+			t.Errorf("%s: want only %s=[a b], got %v", version, want, form)
+		}
+	}
+
+	// An explicit labels_include_all wins on Fleet 5.
+	client, reqs, _ := recordingServer(t, "5.0.0", `{"profile_uuid":"u"}`)
+	_, err := client.CreateConfigProfile(context.Background(), &CreateConfigProfileRequest{
+		Filename: "p.mobileconfig", Profile: []byte("x"), Labels: []string{"a"}, LabelsIncludeAll: []string{"c"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := (*reqs)[0].Form["labels_include_all"]; len(got) != 1 || got[0] != "c" {
+		t.Errorf("want labels_include_all=[c], got %v", (*reqs)[0].Form)
+	}
+}

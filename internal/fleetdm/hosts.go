@@ -236,6 +236,18 @@ type ListHostsOptions struct {
 func (c *Client) ListHosts(ctx context.Context, opts ListHostsOptions) ([]Host, error) {
 	params := make(map[string]string)
 
+	// Fleet 5 removed the software_id and bootstrap_package filter names.
+	softwareIDKey, bootstrapKey := "software_id", "bootstrap_package"
+	if opts.SoftwareID > 0 || opts.BootstrapPackage != "" {
+		five, err := c.isFleet5(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to list hosts: %w", err)
+		}
+		if five {
+			softwareIDKey, bootstrapKey = "software_version_id", "macos_bootstrap_package"
+		}
+	}
+
 	if opts.Page > 0 {
 		params["page"] = strconv.Itoa(opts.Page - 1) // API uses 0-based paging
 	}
@@ -263,11 +275,11 @@ func (c *Client) ListHosts(ctx context.Context, opts ListHostsOptions) ([]Host, 
 	if opts.PolicyResponse != "" {
 		params["policy_response"] = opts.PolicyResponse
 	}
-	// software_id was a deprecated alias of software_version_id, removed in Fleet 5.
-	if opts.SoftwareVersionID > 0 {
+	if opts.SoftwareID > 0 {
+		params[softwareIDKey] = strconv.Itoa(opts.SoftwareID)
+	}
+	if opts.SoftwareVersionID > 0 { // wins over software_id on Fleet 5
 		params["software_version_id"] = strconv.Itoa(opts.SoftwareVersionID)
-	} else if opts.SoftwareID > 0 {
-		params["software_version_id"] = strconv.Itoa(opts.SoftwareID)
 	}
 	if opts.SoftwareTitleID > 0 {
 		params["software_title_id"] = strconv.Itoa(opts.SoftwareTitleID)
@@ -294,8 +306,7 @@ func (c *Client) ListHosts(ctx context.Context, opts ListHostsOptions) ([]Host, 
 		params["macos_settings_disk_encryption"] = opts.MacOSSettingsDiskEncryption
 	}
 	if opts.BootstrapPackage != "" {
-		// Fleet 4.95 accepts both names; Fleet 5 only macos_bootstrap_package.
-		params["macos_bootstrap_package"] = opts.BootstrapPackage
+		params[bootstrapKey] = opts.BootstrapPackage
 	}
 	if opts.MacOSSetupAssistant != "" {
 		params["macos_setup_assistant"] = opts.MacOSSetupAssistant
