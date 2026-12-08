@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 )
 
 // PolicyAutomationSoftware echoes the install_software automation attached to a policy.
@@ -89,6 +90,7 @@ type Policy struct {
 	LabelsExcludeAll             []PolicyLabel                  `json:"labels_exclude_all,omitempty"`
 	CalendarEventsEnabled        bool                           `json:"calendar_events_enabled"`
 	ConditionalAccessEnabled     bool                           `json:"conditional_access_enabled"`
+	AutomationType               *string                        `json:"automation_type,omitempty"` // Fleet 5+
 	Hidden                       bool                           `json:"hidden"`
 	ContinuousAutomationsEnabled bool                           `json:"continuous_automations_enabled"`
 	PatchWhenClosed              bool                           `json:"patch_when_closed"`
@@ -159,6 +161,11 @@ type CreatePolicyRequest struct {
 	LabelsExcludeAny             []string `json:"labels_exclude_any,omitempty"`
 	LabelsIncludeAll             []string `json:"labels_include_all,omitempty"`
 	LabelsExcludeAll             []string `json:"labels_exclude_all,omitempty"`
+
+	// Fleet 4 sets these with a follow-up update; Fleet 5 creates them as the
+	// policy's automation_type.
+	CalendarEventsEnabled    bool `json:"-"`
+	ConditionalAccessEnabled bool `json:"-"`
 }
 
 // CreatePolicyResponse represents the response from the create policy endpoint.
@@ -257,126 +264,52 @@ func (c *Client) ListTeamPolicies(ctx context.Context, teamID int) ([]Policy, er
 
 // GetGlobalPolicy retrieves a global policy by ID.
 func (c *Client) GetGlobalPolicy(ctx context.Context, id int) (*Policy, error) {
-	var resp GetPolicyResponse
-	endpoint := fmt.Sprintf("/global/policies/%d", id)
-	err := c.Get(ctx, endpoint, nil, &resp)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get global policy %d: %w", id, err)
-	}
-	return &resp.Policy, nil
+	return c.GetPolicy(ctx, id, nil)
 }
 
 // GetTeamPolicy retrieves a team policy by ID.
 func (c *Client) GetTeamPolicy(ctx context.Context, teamID, policyID int) (*Policy, error) {
-	var resp GetPolicyResponse
-	endpoint := fmt.Sprintf("/fleets/%d/policies/%d", teamID, policyID)
-	err := c.Get(ctx, endpoint, nil, &resp)
-	if err != nil {
-		return nil, fmt.Errorf("failed to get fleet %d policy %d: %w", teamID, policyID, err)
-	}
-	return &resp.Policy, nil
+	return c.GetPolicy(ctx, policyID, &teamID)
 }
 
 // CreateGlobalPolicy creates a new global policy.
 func (c *Client) CreateGlobalPolicy(ctx context.Context, req CreatePolicyRequest) (*Policy, error) {
-	var resp CreatePolicyResponse
-	err := c.Post(ctx, "/global/policies", req, &resp)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create global policy: %w", err)
-	}
-	return &resp.Policy, nil
+	return c.CreatePolicy(ctx, nil, req)
 }
 
 // CreateTeamPolicy creates a new policy for a specific team.
 func (c *Client) CreateTeamPolicy(ctx context.Context, teamID int, req CreatePolicyRequest) (*Policy, error) {
-	var resp CreatePolicyResponse
-	endpoint := fmt.Sprintf("/fleets/%d/policies", teamID)
-	err := c.Post(ctx, endpoint, req, &resp)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create fleet %d policy: %w", teamID, err)
-	}
-	return &resp.Policy, nil
+	return c.CreatePolicy(ctx, &teamID, req)
 }
 
 // UpdateGlobalPolicy updates an existing global policy.
 func (c *Client) UpdateGlobalPolicy(ctx context.Context, id int, req UpdatePolicyRequest) (*Policy, error) {
-	var resp UpdatePolicyResponse
-	endpoint := fmt.Sprintf("/global/policies/%d", id)
-	err := c.Patch(ctx, endpoint, req, &resp)
-	if err != nil {
-		return nil, fmt.Errorf("failed to update global policy %d: %w", id, err)
-	}
-	return &resp.Policy, nil
+	return c.UpdatePolicy(ctx, id, nil, req)
 }
 
 // UpdateTeamPolicy updates an existing team policy.
 func (c *Client) UpdateTeamPolicy(ctx context.Context, teamID, policyID int, req UpdatePolicyRequest) (*Policy, error) {
-	var resp UpdatePolicyResponse
-	endpoint := fmt.Sprintf("/fleets/%d/policies/%d", teamID, policyID)
-	err := c.Patch(ctx, endpoint, req, &resp)
-	if err != nil {
-		return nil, fmt.Errorf("failed to update fleet %d policy %d: %w", teamID, policyID, err)
-	}
-	return &resp.Policy, nil
+	return c.UpdatePolicy(ctx, policyID, &teamID, req)
 }
 
 // DeleteGlobalPolicy deletes a global policy by ID.
-// FleetDM requires using the POST /global/policies/delete endpoint with IDs in body.
 func (c *Client) DeleteGlobalPolicy(ctx context.Context, id int) error {
-	_, err := c.DeleteGlobalPolicies(ctx, []int{id})
-	if err != nil {
-		return fmt.Errorf("failed to delete global policy %d: %w", id, err)
-	}
-	return nil
+	return c.DeletePolicy(ctx, id, nil)
 }
 
 // DeleteTeamPolicy deletes a team policy by ID.
-// FleetDM requires using the POST /fleets/{id}/policies/delete endpoint with IDs in body.
 func (c *Client) DeleteTeamPolicy(ctx context.Context, teamID, policyID int) error {
-	_, err := c.DeleteTeamPolicies(ctx, teamID, []int{policyID})
-	if err != nil {
-		return fmt.Errorf("failed to delete fleet %d policy %d: %w", teamID, policyID, err)
-	}
-	return nil
+	return c.DeletePolicy(ctx, policyID, &teamID)
 }
 
 // DeleteGlobalPolicies deletes multiple global policies by ID.
 func (c *Client) DeleteGlobalPolicies(ctx context.Context, ids []int) (int, error) {
-	var resp struct {
-		Deleted []int `json:"deleted"`
-	}
-
-	body := struct {
-		IDs []int `json:"ids"`
-	}{
-		IDs: ids,
-	}
-
-	err := c.Post(ctx, "/global/policies/delete", body, &resp)
-	if err != nil {
-		return 0, fmt.Errorf("failed to delete global policies: %w", err)
-	}
-	return len(resp.Deleted), nil
+	return c.deletePolicies(ctx, nil, ids)
 }
 
 // DeleteTeamPolicies deletes multiple team policies by ID.
 func (c *Client) DeleteTeamPolicies(ctx context.Context, teamID int, ids []int) (int, error) {
-	var resp struct {
-		Deleted []int `json:"deleted"`
-	}
-
-	body := struct {
-		IDs []int `json:"ids"`
-	}{
-		IDs: ids,
-	}
-
-	endpoint := fmt.Sprintf("/fleets/%d/policies/delete", teamID)
-	err := c.Post(ctx, endpoint, body, &resp)
-	if err != nil {
-		return 0, fmt.Errorf("failed to delete fleet %d policies: %w", teamID, err)
-	}
-	return len(resp.Deleted), nil
+	return c.deletePolicies(ctx, &teamID, ids)
 }
 
 // isTeamScoped returns true if teamID is non-nil and positive.
@@ -384,40 +317,111 @@ func isTeamScoped(teamID *int) bool {
 	return teamID != nil && *teamID > 0
 }
 
+// policyScopeName names a policy scope in error messages.
+func policyScopeName(teamID *int) string {
+	if isTeamScoped(teamID) {
+		return fmt.Sprintf("fleet %d", *teamID)
+	}
+	return "global"
+}
+
+// policiesPath returns the policy collection path for a scope. Fleet 5
+// replaced the per-scope paths with /policies, where the scope is fleet_id.
+func (c *Client) policiesPath(ctx context.Context, teamID *int) (string, bool, error) {
+	five, err := c.isFleet5(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	switch {
+	case five:
+		return "/policies", true, nil
+	case isTeamScoped(teamID):
+		return fmt.Sprintf("/fleets/%d/policies", *teamID), false, nil
+	default:
+		return "/global/policies", false, nil
+	}
+}
+
 // GetPolicy retrieves a policy by ID, determining if it's global or team-scoped.
 func (c *Client) GetPolicy(ctx context.Context, id int, teamID *int) (*Policy, error) {
-	if isTeamScoped(teamID) {
-		return c.GetTeamPolicy(ctx, *teamID, id)
+	base, _, err := c.policiesPath(ctx, teamID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get %s policy %d: %w", policyScopeName(teamID), id, err)
 	}
-	return c.GetGlobalPolicy(ctx, id)
+	var resp GetPolicyResponse
+	if err := c.Get(ctx, fmt.Sprintf("%s/%d", base, id), nil, &resp); err != nil {
+		return nil, fmt.Errorf("failed to get %s policy %d: %w", policyScopeName(teamID), id, err)
+	}
+	return &resp.Policy, nil
 }
 
 // CreatePolicy creates a policy, either global or team-scoped.
 func (c *Client) CreatePolicy(ctx context.Context, teamID *int, req CreatePolicyRequest) (*Policy, error) {
-	if isTeamScoped(teamID) {
-		return c.CreateTeamPolicy(ctx, *teamID, req)
+	base, five, err := c.policiesPath(ctx, teamID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create %s policy: %w", policyScopeName(teamID), err)
 	}
-	return c.CreateGlobalPolicy(ctx, req)
+	var body any = req
+	if five {
+		if body, err = req.fleet5Body(teamID); err != nil {
+			return nil, fmt.Errorf("failed to create %s policy: %w", policyScopeName(teamID), err)
+		}
+	}
+	var resp CreatePolicyResponse
+	if err := c.Post(ctx, base, body, &resp); err != nil {
+		return nil, fmt.Errorf("failed to create %s policy: %w", policyScopeName(teamID), err)
+	}
+	return &resp.Policy, nil
 }
 
 // UpdatePolicy updates a policy, either global or team-scoped.
 func (c *Client) UpdatePolicy(ctx context.Context, id int, teamID *int, req UpdatePolicyRequest) (*Policy, error) {
-	if isTeamScoped(teamID) {
-		return c.UpdateTeamPolicy(ctx, *teamID, id, req)
+	base, five, err := c.policiesPath(ctx, teamID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to update %s policy %d: %w", policyScopeName(teamID), id, err)
 	}
-	return c.UpdateGlobalPolicy(ctx, id, req)
+	var body any = req
+	if five {
+		if body, err = req.fleet5Body(); err != nil {
+			return nil, fmt.Errorf("failed to update %s policy %d: %w", policyScopeName(teamID), id, err)
+		}
+	}
+	var resp UpdatePolicyResponse
+	if err := c.Patch(ctx, fmt.Sprintf("%s/%d", base, id), body, &resp); err != nil {
+		return nil, fmt.Errorf("failed to update %s policy %d: %w", policyScopeName(teamID), id, err)
+	}
+	return &resp.Policy, nil
 }
 
-// DeletePolicy deletes a policy, either global or team-scoped.
+// DeletePolicy deletes a policy, either global or team-scoped. Fleet deletes
+// policies through POST .../delete with the IDs in the body.
 func (c *Client) DeletePolicy(ctx context.Context, id int, teamID *int) error {
-	if isTeamScoped(teamID) {
-		return c.DeleteTeamPolicy(ctx, *teamID, id)
+	if _, err := c.deletePolicies(ctx, teamID, []int{id}); err != nil {
+		return fmt.Errorf("failed to delete %s policy %d: %w", policyScopeName(teamID), id, err)
 	}
-	return c.DeleteGlobalPolicy(ctx, id)
+	return nil
+}
+
+func (c *Client) deletePolicies(ctx context.Context, teamID *int, ids []int) (int, error) {
+	base, _, err := c.policiesPath(ctx, teamID)
+	if err != nil {
+		return 0, fmt.Errorf("failed to delete %s policies: %w", policyScopeName(teamID), err)
+	}
+	var resp struct {
+		Deleted []int `json:"deleted"`
+	}
+	body := struct {
+		IDs []int `json:"ids"`
+	}{IDs: ids}
+	if err := c.Post(ctx, base+"/delete", body, &resp); err != nil {
+		return 0, fmt.Errorf("failed to delete %s policies: %w", policyScopeName(teamID), err)
+	}
+	return len(resp.Deleted), nil
 }
 
 // ListPolicies retrieves policies (global or for a specific team), optionally
-// filtered by platform.
+// filtered by platform. On Fleet 5, /policies without fleet_id lists the
+// global ("All fleets") policies, matching Fleet 4's /global/policies.
 //
 // This deliberately sends no pagination parameters, which is what returns the
 // complete set. Probed against a live Fleet 4.90 Premium server:
@@ -436,15 +440,21 @@ func (c *Client) DeletePolicy(ctx context.Context, id int, teamID *int) error {
 // request: it would have to opt into a page size to page at all, and then has
 // no reliable signal telling it when to stop.
 func (c *Client) ListPolicies(ctx context.Context, opts ListPoliciesOptions) ([]Policy, error) {
-	endpoint := "/global/policies"
-	scope := "global policies"
-	if isTeamScoped(opts.TeamID) {
-		endpoint = fmt.Sprintf("/fleets/%d/policies", *opts.TeamID)
-		scope = fmt.Sprintf("fleet %d policies", *opts.TeamID)
+	scope := policyScopeName(opts.TeamID) + " policies"
+	base, five, err := c.policiesPath(ctx, opts.TeamID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list %s: %w", scope, err)
+	}
+	params := opts.queryParams()
+	if five && isTeamScoped(opts.TeamID) {
+		if params == nil {
+			params = map[string]string{}
+		}
+		params["fleet_id"] = strconv.Itoa(*opts.TeamID)
 	}
 
 	var resp ListPoliciesResponse
-	if err := c.Get(ctx, endpoint, opts.queryParams(), &resp); err != nil {
+	if err := c.Get(ctx, base, params, &resp); err != nil {
 		return nil, fmt.Errorf("failed to list %s: %w", scope, err)
 	}
 	return resp.Policies, nil
@@ -499,16 +509,22 @@ func (c *Client) ListPoliciesByInstallSoftwareTitleID(ctx context.Context, title
 // (see server/fleet/policies.go in fleetdm/fleet), and a GET-then-PATCH
 // round-trip echoes both fields back.
 func (c *Client) SetPolicyInstallSoftwareTitleID(ctx context.Context, policyID int, teamID *int, softwareTitleID *int) error {
-	endpoint := fmt.Sprintf("/global/policies/%d", policyID)
-	if isTeamScoped(teamID) {
-		endpoint = fmt.Sprintf("/fleets/%d/policies/%d", *teamID, policyID)
+	base, five, err := c.policiesPath(ctx, teamID)
+	if err != nil {
+		return fmt.Errorf("failed to update policy %d install_software: %w", policyID, err)
 	}
-	body := struct {
+	var body any = struct {
 		SoftwareTitleID *int `json:"software_title_id"`
-	}{
-		SoftwareTitleID: softwareTitleID,
+	}{SoftwareTitleID: softwareTitleID}
+	if five {
+		// Fleet 5 switches automations through automation_type; null removes it.
+		v5 := map[string]any{"automation_type": nil}
+		if softwareTitleID != nil {
+			v5 = map[string]any{"automation_type": PolicyAutomationTypeSoftware, "software_title_id": *softwareTitleID}
+		}
+		body = v5
 	}
-	if err := c.Patch(ctx, endpoint, body, nil); err != nil {
+	if err := c.Patch(ctx, fmt.Sprintf("%s/%d", base, policyID), body, nil); err != nil {
 		return fmt.Errorf("failed to update policy %d install_software: %w", policyID, err)
 	}
 	return nil
@@ -567,17 +583,24 @@ func (c *Client) ListPoliciesByPatchSoftwareTitleID(ctx context.Context, titleID
 // field on the policy via GET-then-PATCH. Fleet's policy PATCH endpoint
 // treats absent fields as "no change", so only patch_software_title_id is
 // affected.
+//
+// Fleet 5 rejects patch_software_title_id, and a patch policy's app can't
+// change there, so on Fleet 5 nothing is sent and the title delete's 409
+// names the patch policy instead.
 func (c *Client) SetPolicyPatchSoftwareTitleID(ctx context.Context, policyID int, teamID *int, softwareTitleID *int) error {
-	endpoint := fmt.Sprintf("/global/policies/%d", policyID)
-	if isTeamScoped(teamID) {
-		endpoint = fmt.Sprintf("/fleets/%d/policies/%d", *teamID, policyID)
+	base, five, err := c.policiesPath(ctx, teamID)
+	if err != nil {
+		return fmt.Errorf("failed to update policy %d patch_software: %w", policyID, err)
+	}
+	if five {
+		return nil
 	}
 	body := struct {
 		PatchSoftwareTitleID *int `json:"patch_software_title_id"`
 	}{
 		PatchSoftwareTitleID: softwareTitleID,
 	}
-	if err := c.Patch(ctx, endpoint, body, nil); err != nil {
+	if err := c.Patch(ctx, fmt.Sprintf("%s/%d", base, policyID), body, nil); err != nil {
 		return fmt.Errorf("failed to update policy %d patch_software: %w", policyID, err)
 	}
 	return nil

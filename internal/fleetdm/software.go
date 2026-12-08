@@ -1103,13 +1103,31 @@ type addFleetMaintainedAppResponse struct {
 
 // AddFleetMaintainedApp adds a Fleet Maintained App to a team.
 func (c *Client) AddFleetMaintainedApp(ctx context.Context, req *AddFleetMaintainedAppRequest) (*SoftwareTitle, error) {
+	key, err := c.fleetIDKey(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to add Fleet Maintained App: %w", err)
+	}
+	var body any = req
+	if key != "team_id" {
+		m, err := toJSONMap(req)
+		if err != nil {
+			return nil, fmt.Errorf("failed to add Fleet Maintained App: %w", err)
+		}
+		m[key] = m["team_id"]
+		delete(m, "team_id")
+		body = m
+	}
 	var resp addFleetMaintainedAppResponse
-	if err := c.Post(ctx, "/software/fleet_maintained_apps", req, &resp); err != nil {
+	if err := c.Post(ctx, "/software/fleet_maintained_apps", body, &resp); err != nil {
 		return nil, fmt.Errorf("failed to add Fleet Maintained App: %w", err)
 	}
 	if resp.SoftwareTitleID == 0 {
 		return nil, fmt.Errorf("add Fleet Maintained App succeeded but software_title_id is 0")
 	}
-	teamID := &req.TeamID
-	return c.GetSoftwareTitle(ctx, resp.SoftwareTitleID, teamID)
+	var title getSoftwareTitleResponse
+	params := map[string]string{key: strconv.Itoa(req.TeamID)}
+	if err := c.Get(ctx, fmt.Sprintf("/software/titles/%d", resp.SoftwareTitleID), params, &title); err != nil {
+		return nil, fmt.Errorf("failed to get software title %d: %w", resp.SoftwareTitleID, err)
+	}
+	return title.SoftwareTitle, nil
 }

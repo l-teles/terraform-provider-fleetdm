@@ -32,7 +32,7 @@ func TestClient_ListGlobalPolicies(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{
+	client, err := NewClient(ClientConfig{ServerVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-api-key",
 	})
@@ -74,7 +74,7 @@ func TestClient_ListTeamPolicies(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{
+	client, err := NewClient(ClientConfig{ServerVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-api-key",
 	})
@@ -123,7 +123,7 @@ func TestClient_GetGlobalPolicy(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{
+	client, err := NewClient(ClientConfig{ServerVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-api-key",
 	})
@@ -182,7 +182,7 @@ func TestClient_CreateGlobalPolicy(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{
+	client, err := NewClient(ClientConfig{ServerVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-api-key",
 	})
@@ -236,7 +236,7 @@ func TestClient_UpdateGlobalPolicy(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{
+	client, err := NewClient(ClientConfig{ServerVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-api-key",
 	})
@@ -282,7 +282,7 @@ func TestClient_DeleteGlobalPolicy(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{
+	client, err := NewClient(ClientConfig{ServerVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-api-key",
 	})
@@ -321,7 +321,7 @@ func TestClient_DeleteTeamPolicy(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{
+	client, err := NewClient(ClientConfig{ServerVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-api-key",
 	})
@@ -362,7 +362,7 @@ func TestClient_CreateTeamPolicy(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{
+	client, err := NewClient(ClientConfig{ServerVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-api-key",
 	})
@@ -404,7 +404,7 @@ func TestClient_GetTeamPolicy(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	policy, err := client.GetTeamPolicy(context.Background(), 1, 5)
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -434,7 +434,7 @@ func TestClient_UpdateTeamPolicy(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	policy, err := client.UpdateTeamPolicy(context.Background(), 1, 5, UpdatePolicyRequest{Name: "Updated Team Policy"})
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -454,7 +454,7 @@ func TestClient_GetPolicy_Global(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	policy, err := client.GetPolicy(context.Background(), 1, nil)
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -475,7 +475,7 @@ func TestClient_GetPolicy_Team(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	teamID := 2
 	policy, err := client.GetPolicy(context.Background(), 3, &teamID)
 	if err != nil {
@@ -496,7 +496,7 @@ func TestClient_CreatePolicy_Global(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	policy, err := client.CreatePolicy(context.Background(), nil, CreatePolicyRequest{Name: "New Global", Query: "SELECT 1"})
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -517,7 +517,7 @@ func TestClient_CreatePolicy_Team(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	teamID := 3
 	policy, err := client.CreatePolicy(context.Background(), &teamID, CreatePolicyRequest{Name: "New Team", Query: "SELECT 1"})
 	if err != nil {
@@ -538,7 +538,7 @@ func TestClient_UpdatePolicy_Global(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	policy, err := client.UpdatePolicy(context.Background(), 1, nil, UpdatePolicyRequest{Name: "Updated"})
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -558,7 +558,7 @@ func TestClient_UpdatePolicy_Team(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	teamID := 2
 	policy, err := client.UpdatePolicy(context.Background(), 5, &teamID, UpdatePolicyRequest{Name: "Updated Team"})
 	if err != nil {
@@ -579,7 +579,7 @@ func TestClient_DeletePolicy_Global(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	err := client.DeletePolicy(context.Background(), 1, nil)
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -596,7 +596,7 @@ func TestClient_DeletePolicy_Team(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	teamID := 2
 	err := client.DeletePolicy(context.Background(), 5, &teamID)
 	if err != nil {
@@ -618,7 +618,7 @@ func TestClient_ListPolicies_Global(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	policies, err := client.ListPolicies(context.Background(), ListPoliciesOptions{})
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -656,7 +656,7 @@ func TestClient_ListPolicies_PlatformFilter(t *testing.T) {
 			}))
 			defer server.Close()
 
-			client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+			client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 			if _, err := client.ListPolicies(context.Background(), tc.opts); err != nil {
 				t.Fatalf("expected no error, got: %v", err)
 			}
@@ -683,7 +683,7 @@ func TestClient_ListPolicies_Team(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	teamID := 3
 	policies, err := client.ListPolicies(context.Background(), ListPoliciesOptions{TeamID: &teamID})
 	if err != nil {
@@ -738,7 +738,7 @@ func TestClient_CreateTeamPolicy_WithType(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 
 	patchID := 99
 	scriptID := 7
@@ -787,7 +787,7 @@ func TestClient_CreateTeamPolicy_PatchOmitsQuery(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	patchID := 99
 	if _, err := client.CreateTeamPolicy(context.Background(), 1, CreatePolicyRequest{
 		Name:                 "Patch Acrobat",
@@ -825,7 +825,7 @@ func TestClient_UpdateTeamPolicy_PointerFieldsSerializeNullToClear(t *testing.T)
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	if _, err := client.UpdateTeamPolicy(context.Background(), 1, 5, UpdatePolicyRequest{
 		Name:                           "Cleared",
 		Query:                          "SELECT 1",
@@ -877,7 +877,7 @@ func TestClient_UpdateTeamPolicy_LabelClearVsNoChange(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 
 	// nil slice => left out (no change semantics).
 	if _, err := client.UpdateTeamPolicy(context.Background(), 1, 5, UpdatePolicyRequest{
@@ -919,7 +919,7 @@ func TestClient_UpdateTeamPolicy_AllLabelSelectorsClearVsNoChange(t *testing.T) 
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 
 	if _, err := client.UpdateTeamPolicy(context.Background(), 1, 5, UpdatePolicyRequest{Name: "ok"}); err != nil {
 		t.Fatalf("nil-labels update failed: %v", err)
@@ -994,7 +994,7 @@ func TestClient_CreateTeamPolicy_AllLabelSelectors(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	policy, err := client.CreateTeamPolicy(context.Background(), 1, CreatePolicyRequest{
 		Name:                         "Scoped",
 		Query:                        "SELECT 1;",
@@ -1048,7 +1048,7 @@ func TestClient_CreatePolicy_OmitsFalseContinuousAutomations(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	if _, err := client.CreateGlobalPolicy(context.Background(), CreatePolicyRequest{
 		Name:  "Global",
 		Query: "SELECT 1;",
@@ -1073,7 +1073,7 @@ func TestClient_PolicyPatchDeadlineWire(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	ctx := context.Background()
 
 	if _, err := client.CreateTeamPolicy(ctx, 7, CreatePolicyRequest{Name: "p", Type: "patch"}); err != nil {
@@ -1154,7 +1154,7 @@ func TestClient_GetTeamPolicy_FullResponse(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	policy, err := client.GetTeamPolicy(context.Background(), 1, 43)
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -1209,7 +1209,7 @@ func TestClient_ListPoliciesByInstallSoftwareTitleID_Global(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	matches, err := client.ListPoliciesByInstallSoftwareTitleID(context.Background(), 42, nil)
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -1239,7 +1239,7 @@ func TestClient_ListPoliciesByInstallSoftwareTitleID_Team(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	teamID := 7
 	matches, err := client.ListPoliciesByInstallSoftwareTitleID(context.Background(), 42, &teamID)
 	if err != nil {
@@ -1301,7 +1301,7 @@ func TestClient_ListPoliciesByInstallSoftwareTitleID_ListsWholeScope(t *testing.
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	matches, err := client.ListPoliciesByInstallSoftwareTitleID(context.Background(), 42, nil)
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -1375,7 +1375,7 @@ func TestClient_ListPolicies_SendsNoPaginationParams(t *testing.T) {
 			}))
 			defer server.Close()
 
-			client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+			client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 			policies, err := client.ListPolicies(context.Background(), tc.opts)
 			if err != nil {
 				t.Fatalf("expected no error, got: %v", err)
@@ -1404,7 +1404,7 @@ func TestClient_ListPoliciesByInstallSoftwareTitleID_NoMatches(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	matches, err := client.ListPoliciesByInstallSoftwareTitleID(context.Background(), 42, nil)
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -1438,7 +1438,7 @@ func TestClient_SetPolicyInstallSoftwareTitleID_Detach(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	teamID := 7
 	if err := client.SetPolicyInstallSoftwareTitleID(context.Background(), 55, &teamID, nil); err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -1482,7 +1482,7 @@ func TestClient_SetPolicyInstallSoftwareTitleID_Reattach(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	newID := 77
 	if err := client.SetPolicyInstallSoftwareTitleID(context.Background(), 55, nil, &newID); err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -1522,7 +1522,7 @@ func TestClient_ListPoliciesByPatchSoftwareTitleID_Global(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	matches, err := client.ListPoliciesByPatchSoftwareTitleID(context.Background(), 42, nil)
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -1562,7 +1562,7 @@ func TestClient_ListPoliciesByPatchSoftwareTitleID_FallbackInstallSoftware(t *te
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	matches, err := client.ListPoliciesByPatchSoftwareTitleID(context.Background(), 42, nil)
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -1596,7 +1596,7 @@ func TestClient_ListPoliciesByPatchSoftwareTitleID_Team(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	teamID := 7
 	matches, err := client.ListPoliciesByPatchSoftwareTitleID(context.Background(), 42, &teamID)
 	if err != nil {
@@ -1632,7 +1632,7 @@ func TestClient_SetPolicyPatchSoftwareTitleID_Detach(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	teamID := 7
 	if err := client.SetPolicyPatchSoftwareTitleID(context.Background(), 55, &teamID, nil); err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -1667,7 +1667,7 @@ func TestClient_SetPolicyPatchSoftwareTitleID_Reattach(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	newID := 77
 	if err := client.SetPolicyPatchSoftwareTitleID(context.Background(), 55, nil, &newID); err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -1727,7 +1727,7 @@ func TestClient_PolicyPackageAndProfileWire(t *testing.T) {
 			}))
 			defer server.Close()
 
-			client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+			client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 			ctx := context.Background()
 			if _, err := client.CreateTeamPolicy(ctx, 1, CreatePolicyRequest{
 				Name: "p", Query: "SELECT 1;", SoftwarePackageID: tc.packageID, ProfileUUID: tc.profile,
@@ -1783,7 +1783,7 @@ func TestClient_GetTeamPolicy_PackageAndProfileEcho(t *testing.T) {
 			}))
 			defer server.Close()
 
-			client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+			client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 			policy, err := client.GetTeamPolicy(context.Background(), 1, 1)
 			if err != nil {
 				t.Fatalf("expected no error, got: %v", err)

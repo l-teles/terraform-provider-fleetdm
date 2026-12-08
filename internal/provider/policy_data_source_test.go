@@ -47,6 +47,7 @@ func TestAccPolicyDataSource_packageAndProfileMock(t *testing.T) {
 				Config: fmt.Sprintf(`
 provider "fleetdm" {
   server_address = %q
+  server_version = "4.95.0"
   api_key        = "test-token"
 }
 
@@ -80,6 +81,7 @@ func TestAccPolicyDataSource_hiddenMock(t *testing.T) {
 				Config: fmt.Sprintf(`
 provider "fleetdm" {
   server_address = %q
+  server_version = "4.95.0"
   api_key        = "test-token"
 }
 
