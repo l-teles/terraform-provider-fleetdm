@@ -3,6 +3,7 @@ package fleetdm
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strconv"
 	"time"
 )
@@ -235,6 +236,18 @@ type ListHostsOptions struct {
 func (c *Client) ListHosts(ctx context.Context, opts ListHostsOptions) ([]Host, error) {
 	params := make(map[string]string)
 
+	// Fleet 5 removed the software_id and bootstrap_package filter names.
+	softwareIDKey, bootstrapKey := "software_id", "bootstrap_package"
+	if opts.SoftwareID > 0 || opts.BootstrapPackage != "" {
+		five, err := c.isFleet5(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("failed to list hosts: %w", err)
+		}
+		if five {
+			softwareIDKey, bootstrapKey = "software_version_id", "macos_bootstrap_package"
+		}
+	}
+
 	if opts.Page > 0 {
 		params["page"] = strconv.Itoa(opts.Page - 1) // API uses 0-based paging
 	}
@@ -263,9 +276,9 @@ func (c *Client) ListHosts(ctx context.Context, opts ListHostsOptions) ([]Host, 
 		params["policy_response"] = opts.PolicyResponse
 	}
 	if opts.SoftwareID > 0 {
-		params["software_id"] = strconv.Itoa(opts.SoftwareID)
+		params[softwareIDKey] = strconv.Itoa(opts.SoftwareID)
 	}
-	if opts.SoftwareVersionID > 0 {
+	if opts.SoftwareVersionID > 0 { // wins over software_id on Fleet 5
 		params["software_version_id"] = strconv.Itoa(opts.SoftwareVersionID)
 	}
 	if opts.SoftwareTitleID > 0 {
@@ -293,7 +306,7 @@ func (c *Client) ListHosts(ctx context.Context, opts ListHostsOptions) ([]Host, 
 		params["macos_settings_disk_encryption"] = opts.MacOSSettingsDiskEncryption
 	}
 	if opts.BootstrapPackage != "" {
-		params["bootstrap_package"] = opts.BootstrapPackage
+		params[bootstrapKey] = opts.BootstrapPackage
 	}
 	if opts.MacOSSetupAssistant != "" {
 		params["macos_setup_assistant"] = opts.MacOSSetupAssistant
@@ -334,13 +347,23 @@ func (c *Client) GetHost(ctx context.Context, id int) (*Host, error) {
 	return &response.Host, nil
 }
 
-// GetHostByIdentifier returns a host by identifier (hostname, UUID, or serial number).
+// GetHostByIdentifier returns a host by identifier (hostname, UUID, or serial
+// number). Fleet 5 removed /hosts/identifier/{identifier}; its
+// /hosts/{id} takes an identifier too, trying it as a host ID first.
 func (c *Client) GetHostByIdentifier(ctx context.Context, identifier string) (*Host, error) {
 	var response struct {
 		Host Host `json:"host"`
 	}
 
-	err := c.Get(ctx, fmt.Sprintf("/hosts/identifier/%s", identifier), nil, &response)
+	five, err := c.isFleet5(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get host by identifier %q: %w", identifier, err)
+	}
+	endpoint := fmt.Sprintf("/hosts/identifier/%s", identifier)
+	if five {
+		endpoint = "/hosts/" + url.PathEscape(identifier)
+	}
+	err = c.Get(ctx, endpoint, nil, &response)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get host by identifier %q: %w", identifier, err)
 	}

@@ -72,7 +72,7 @@ func TestClient_ListScriptsWithTeam(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{
+	client, err := NewClient(ClientConfig{ServerVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-api-key",
 	})

@@ -285,6 +285,7 @@ func TestAccSetupExperienceResource_lockEndUserInfoRequiresAuth(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_setup_experience" "test" {
@@ -319,6 +320,7 @@ func TestAccSetupExperienceResource_bootstrapPackageSettings(t *testing.T) {
 provider "fleetdm" {
   server_address = %q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_setup_experience" "test" {
@@ -379,6 +381,7 @@ func TestAccSetupExperienceResource_bootstrapPackageSettingsOlderFleet(t *testin
 provider "fleetdm" {
   server_address = %q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_setup_experience" "test" {
@@ -407,6 +410,7 @@ func TestAccSetupExperienceResource_bootstrapPackageSettingsOlderFleetUpdate(t *
 provider "fleetdm" {
   server_address = %q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_setup_experience" "test" {
@@ -530,6 +534,7 @@ func testAccSetupExperienceResourceConfig(serverURL string, teamID int, enableEn
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_setup_experience" "test" {
@@ -545,6 +550,7 @@ func testAccSetupExperienceResourceConfigOptIn(serverURL string, teamID int) str
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_setup_experience" "test" {

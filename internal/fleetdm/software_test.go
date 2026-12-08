@@ -365,7 +365,7 @@ func TestClient_ListSoftwareTitlesWithFilters(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{
+	client, err := NewClient(ClientConfig{ServerVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-api-key",
 		VerifyTLS:     false,
@@ -408,7 +408,7 @@ func TestClient_DeleteSoftwarePackage(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 	teamID := 5
 	err := client.DeleteSoftwarePackage(context.Background(), 42, &teamID)
 	if err != nil {
@@ -430,7 +430,7 @@ func TestClient_DeleteSoftwarePackage_NoTeam(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 	err := client.DeleteSoftwarePackage(context.Background(), 42, nil)
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -818,7 +818,7 @@ func TestClient_UploadSoftwarePackage(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 	teamID := 5
 	title, err := client.UploadSoftwarePackage(context.Background(), &UploadSoftwarePackageRequest{
 		TeamID:        &teamID,
@@ -867,7 +867,7 @@ func TestClient_UploadSoftwarePackage_OmitsUnsetLabels(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 	teamID := 1
 	if _, err := client.UploadSoftwarePackage(context.Background(), &UploadSoftwarePackageRequest{
 		TeamID:   &teamID,
@@ -903,7 +903,7 @@ func TestClient_UploadSoftwarePackage_ClearsLabelsViaEmpty(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 	teamID := 1
 	empty := []string{}
 	if _, err := client.UploadSoftwarePackage(context.Background(), &UploadSoftwarePackageRequest{
@@ -967,7 +967,7 @@ func TestClient_AddAppStoreApp(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 	title, err := client.AddAppStoreApp(context.Background(), &AddAppStoreAppRequest{
 		AppStoreID:  "361309726",
 		TeamID:      5,
@@ -1014,7 +1014,7 @@ func TestClient_UpdateAppStoreApp(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 	err := client.UpdateAppStoreApp(context.Background(), 100, &UpdateAppStoreAppRequest{
 		TeamID:           5,
 		SelfService:      true,
@@ -1048,7 +1048,7 @@ func TestClient_ListFleetMaintainedApps(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 	teamID := 5
 	apps, err := client.ListFleetMaintainedApps(context.Background(), &teamID)
 	if err != nil {
@@ -1139,7 +1139,7 @@ func TestClient_GetFleetMaintainedApp_WithTeamID(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 	teamID := 5
 	app, err := client.GetFleetMaintainedApp(context.Background(), 1, &teamID)
 	if err != nil {
@@ -1247,7 +1247,7 @@ func TestClient_ListAppStoreApps(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 	apps, err := client.ListAppStoreApps(context.Background(), 5, nil)
 	if err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -1278,7 +1278,7 @@ func TestClient_ListAppStoreApps_VPPTokenID(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 	tokenID := int64(3)
 	if _, err := client.ListAppStoreApps(context.Background(), 5, &tokenID); err != nil {
 		t.Fatalf("expected no error, got: %v", err)
@@ -1312,7 +1312,7 @@ func TestClient_AddAppStoreApp_VPPTokenWire(t *testing.T) {
 			}))
 			defer server.Close()
 
-			client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+			client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 			title, err := client.AddAppStoreApp(context.Background(), &AddAppStoreAppRequest{
 				AppStoreID: "1", TeamID: 5, Platform: "ios", VPPTokenID: tc.tokenID,
 			})
@@ -1354,7 +1354,7 @@ func TestClient_ListSoftwareVersionsWithFilters(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 	teamID := 3
 	versions, count, err := client.ListSoftwareVersions(context.Background(), SoftwareVersionListOptions{
 		TeamID:         &teamID,
@@ -1651,7 +1651,7 @@ func TestClient_UpdateAppStoreApp_AutoUpdateAndConfiguration(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 	enabled := true
 	start, end := "01:30", "04:00"
 	cfg, err := EncodeAppConfiguration(`<dict><key>ServerURL</key><string>https://example.test</string></dict>`)
@@ -1716,7 +1716,7 @@ func TestClient_UpdateAppStoreApp_OmitsUnsetFleet490Fields(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 	err := client.UpdateAppStoreApp(context.Background(), 100, &UpdateAppStoreAppRequest{
 		TeamID:           5,
 		SelfService:      true,
@@ -1771,7 +1771,7 @@ func TestClient_AddAppStoreApp_AndroidWithConfiguration(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 	cfg, err := EncodeAppConfiguration(`{"managedConfiguration":{"enableLogging":true}}`)
 	if err != nil {
 		t.Fatalf("encode configuration: %v", err)
@@ -2106,7 +2106,7 @@ func TestClient_SoftwarePackageNameListsNeverCarryJSON(t *testing.T) {
 		}))
 		defer server.Close()
 
-		client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+		client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 		if _, err := client.UploadSoftwarePackage(context.Background(), &UploadSoftwarePackageRequest{
 			Software:         []byte("bytes"),
 			Filename:         "test.pkg",
@@ -2127,7 +2127,7 @@ func TestClient_SoftwarePackageNameListsNeverCarryJSON(t *testing.T) {
 		}))
 		defer server.Close()
 
-		client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+		client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
 		if err := client.PatchSoftwarePackage(context.Background(), 42, &PatchSoftwarePackageRequest{
 			LabelsIncludeAny: &include,
 			Categories:       &categories,
@@ -2210,7 +2210,7 @@ func TestGetSoftwareTitleInFleet(t *testing.T) {
 				_ = json.NewEncoder(w).Encode(getSoftwareTitleResponse{SoftwareTitle: &SoftwareTitle{ID: 1}})
 			}))
 			defer server.Close()
-			client, err := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key"})
+			client, err := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-api-key"})
 			if err != nil {
 				t.Fatalf("failed to create client: %v", err)
 			}

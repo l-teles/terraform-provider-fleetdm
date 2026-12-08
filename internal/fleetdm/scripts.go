@@ -23,11 +23,6 @@ type ListScriptsResponse struct {
 	Meta    *PaginationMeta `json:"meta,omitempty"`
 }
 
-// GetScriptResponse represents the response from the get script endpoint.
-type GetScriptResponse struct {
-	*Script
-}
-
 // CreateScriptResponse represents the response from the create script endpoint.
 type CreateScriptResponse struct {
 	ScriptID int `json:"script_id"`

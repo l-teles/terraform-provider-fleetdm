@@ -56,6 +56,7 @@ func testAccBootstrapPackageResourceConfig(serverURL string, teamID int, name, p
 provider "fleetdm" {
   server_address = "` + serverURL + `"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_bootstrap_package" "test" {

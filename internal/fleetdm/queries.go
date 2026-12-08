@@ -253,10 +253,19 @@ func (c *Client) UpdateQuery(ctx context.Context, id int, req UpdateQueryRequest
 	return &q, nil
 }
 
-// DeleteQuery deletes a report by ID.
+// DeleteQuery deletes a report by ID. Fleet 5 removed /reports/id/{id} and
+// made DELETE /reports/{id} delete by ID; on Fleet 4 that path deletes by
+// name, so Fleet 4 keeps the /reports/id/{id} route.
 func (c *Client) DeleteQuery(ctx context.Context, id int) error {
+	five, err := c.isFleet5(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to delete report %d: %w", id, err)
+	}
 	endpoint := fmt.Sprintf("/reports/id/%d", id)
-	err := c.Delete(ctx, endpoint, nil, nil)
+	if five {
+		endpoint = fmt.Sprintf("/reports/%d", id)
+	}
+	err = c.Delete(ctx, endpoint, nil, nil)
 	if err != nil {
 		return fmt.Errorf("failed to delete report %d: %w", id, err)
 	}

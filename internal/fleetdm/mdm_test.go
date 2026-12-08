@@ -89,7 +89,7 @@ func TestClient_ListMDMConfigProfiles_WithTeamID(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{
+	client, err := NewClient(ClientConfig{ServerVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-key",
 	})
@@ -840,7 +840,7 @@ func TestClient_CreateConfigProfile(t *testing.T) {
 	server := httptest.NewServer(mux)
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-key"})
+	client, err := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-key"})
 	if err != nil {
 		t.Fatalf("failed to create client: %v", err)
 	}

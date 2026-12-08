@@ -227,10 +227,18 @@ func readResponseBodyLimit(body io.Reader, limit int) ([]byte, error) {
 
 // doRequest performs an HTTP request to the FleetDM API.
 func (c *Client) doRequest(ctx context.Context, method, endpoint string, body interface{}, result interface{}) error {
+	endpoint, err := c.fleetEndpoint(ctx, endpoint)
+	if err != nil {
+		return err
+	}
 	reqURL := c.BaseURL + endpoint
 
 	var bodyReader io.Reader
 	if body != nil {
+		body, err = c.fleetJSONBody(ctx, body)
+		if err != nil {
+			return err
+		}
 		jsonBody, err := json.Marshal(body)
 		if err != nil {
 			return fmt.Errorf("failed to marshal request body: %w", err)

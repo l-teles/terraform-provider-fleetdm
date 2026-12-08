@@ -43,6 +43,38 @@ type SoftwareTitle struct {
 	AITool *bool `json:"ai_tool,omitempty"`
 }
 
+// UnmarshalJSON fills SoftwarePackage and AppStoreApp on Fleet 5, which
+// removed both objects in favour of the "packages" and "app_store_apps"
+// lists. Fleet 4 set each object to the first-added entry of its list, so the
+// first entry stands in for it; a response that still has the object keeps it.
+func (t *SoftwareTitle) UnmarshalJSON(data []byte) error {
+	type plain SoftwareTitle
+	var wire struct {
+		plain
+		Packages     []json.RawMessage `json:"packages"`
+		AppStoreApps []json.RawMessage `json:"app_store_apps"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	*t = SoftwareTitle(wire.plain)
+	if t.SoftwarePackage == nil && len(wire.Packages) > 0 {
+		var pkg SoftwarePackageInfo
+		if err := json.Unmarshal(wire.Packages[0], &pkg); err != nil {
+			return fmt.Errorf("decoding software title packages: %w", err)
+		}
+		t.SoftwarePackage = &pkg
+	}
+	if t.AppStoreApp == nil && len(wire.AppStoreApps) > 0 {
+		var app AppStoreAppInfo
+		if err := json.Unmarshal(wire.AppStoreApps[0], &app); err != nil {
+			return fmt.Errorf("decoding software title app_store_apps: %w", err)
+		}
+		t.AppStoreApp = &app
+	}
+	return nil
+}
+
 // AutomaticInstallPolicyRef points at a Fleet policy that auto-installs a
 // software title on hosts that fail the policy. Returned as part of
 // software_package.automatic_install_policies / app_store_app's policies
@@ -1103,31 +1135,13 @@ type addFleetMaintainedAppResponse struct {
 
 // AddFleetMaintainedApp adds a Fleet Maintained App to a team.
 func (c *Client) AddFleetMaintainedApp(ctx context.Context, req *AddFleetMaintainedAppRequest) (*SoftwareTitle, error) {
-	key, err := c.fleetIDKey(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("failed to add Fleet Maintained App: %w", err)
-	}
-	var body any = req
-	if key != "team_id" {
-		m, err := toJSONMap(req)
-		if err != nil {
-			return nil, fmt.Errorf("failed to add Fleet Maintained App: %w", err)
-		}
-		m[key] = m["team_id"]
-		delete(m, "team_id")
-		body = m
-	}
 	var resp addFleetMaintainedAppResponse
-	if err := c.Post(ctx, "/software/fleet_maintained_apps", body, &resp); err != nil {
+	if err := c.Post(ctx, "/software/fleet_maintained_apps", req, &resp); err != nil {
 		return nil, fmt.Errorf("failed to add Fleet Maintained App: %w", err)
 	}
 	if resp.SoftwareTitleID == 0 {
 		return nil, fmt.Errorf("add Fleet Maintained App succeeded but software_title_id is 0")
 	}
-	var title getSoftwareTitleResponse
-	params := map[string]string{key: strconv.Itoa(req.TeamID)}
-	if err := c.Get(ctx, fmt.Sprintf("/software/titles/%d", resp.SoftwareTitleID), params, &title); err != nil {
-		return nil, fmt.Errorf("failed to get software title %d: %w", resp.SoftwareTitleID, err)
-	}
-	return title.SoftwareTitle, nil
+	teamID := &req.TeamID
+	return c.GetSoftwareTitle(ctx, resp.SoftwareTitleID, teamID)
 }

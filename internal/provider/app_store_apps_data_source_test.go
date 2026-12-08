@@ -88,6 +88,7 @@ func TestAccAppStoreAppsDataSource_vppTokenID(t *testing.T) {
 provider "fleetdm" {
   server_address = "` + server.URL + `"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 data "fleetdm_app_store_apps" "test" {
@@ -109,6 +110,7 @@ func testAccAppStoreAppsDataSourceConfig(serverURL string) string {
 provider "fleetdm" {
   server_address = "` + serverURL + `"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 data "fleetdm_app_store_apps" "test" {

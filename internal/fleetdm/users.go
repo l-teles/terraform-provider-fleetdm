@@ -2,26 +2,29 @@ package fleetdm
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 )
 
 // User represents a FleetDM user.
 type User struct {
-	ID                 int64      `json:"id"`
-	Name               string     `json:"name"`
-	Email              string     `json:"email"`
-	Password           string     `json:"password,omitempty"`
-	GlobalRole         *string    `json:"global_role"`
-	Enabled            bool       `json:"enabled,omitempty"`
-	ForcePasswordReset bool       `json:"force_password_reset,omitempty"`
-	GravatarURL        string     `json:"gravatar_url,omitempty"`
-	SSOEnabled         bool       `json:"sso_enabled,omitempty"`
-	MFAEnabled         bool       `json:"mfa_enabled,omitempty"`
-	APIOnly            bool       `json:"api_only,omitempty"`
-	CreatedAt          string     `json:"created_at,omitempty"`
-	UpdatedAt          string     `json:"updated_at,omitempty"`
-	Teams              []UserTeam `json:"teams,omitempty"`
+	ID                 int64   `json:"id"`
+	Name               string  `json:"name"`
+	Email              string  `json:"email"`
+	Password           string  `json:"password,omitempty"`
+	GlobalRole         *string `json:"global_role"`
+	Enabled            bool    `json:"enabled,omitempty"`
+	ForcePasswordReset bool    `json:"force_password_reset,omitempty"`
+	GravatarURL        string  `json:"gravatar_url,omitempty"`
+	SSOEnabled         bool    `json:"sso_enabled,omitempty"`
+	MFAEnabled         bool    `json:"mfa_enabled,omitempty"`
+	APIOnly            bool    `json:"api_only,omitempty"`
+	CreatedAt          string  `json:"created_at,omitempty"`
+	UpdatedAt          string  `json:"updated_at,omitempty"`
+	// Teams is the user's fleet roles, "fleets" in Fleet 5 responses and
+	// "teams" before.
+	Teams []UserTeam `json:"teams,omitempty"`
 
 	// LastLoginAt and LastActivityAt are RFC3339 timestamps, nil until the
 	// user has logged in or has a live session.
@@ -37,6 +40,25 @@ type User struct {
 	// an empty value means the user may call every registered endpoint,
 	// subject to its role.
 	APIEndpoints []APIEndpointRef `json:"api_endpoints,omitempty"`
+}
+
+// UnmarshalJSON reads the fleet roles from "fleets" (Fleet 5, also sent by
+// Fleet 4) or "teams".
+func (u *User) UnmarshalJSON(data []byte) error {
+	type plain User
+	var wire struct {
+		plain
+		Fleets json.RawMessage `json:"fleets"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	*u = User(wire.plain)
+	if wire.Fleets != nil {
+		u.Teams = nil
+		return json.Unmarshal(wire.Fleets, &u.Teams)
+	}
+	return nil
 }
 
 // APIEndpointRef identifies one endpoint in an API-only user's access scope.

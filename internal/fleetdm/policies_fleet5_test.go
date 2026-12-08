@@ -10,22 +10,22 @@ import (
 	"testing"
 )
 
-type recordedRequest struct {
+type policyRecordedRequest struct {
 	method, path, query string
 	body                map[string]any
 }
 
 // fleet5PolicyServer records requests to a Fleet 5 server that answers every
 // policy call with respBody.
-func fleet5PolicyServer(t *testing.T, respBody string) (*Client, *[]recordedRequest) {
+func fleet5PolicyServer(t *testing.T, respBody string) (*Client, *[]policyRecordedRequest) {
 	t.Helper()
-	var reqs []recordedRequest
+	var reqs []policyRecordedRequest
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v1/fleet/version" {
 			_, _ = w.Write([]byte(`{"version":"5.0.0"}`))
 			return
 		}
-		rec := recordedRequest{method: r.Method, path: r.URL.Path, query: r.URL.RawQuery}
+		rec := policyRecordedRequest{method: r.Method, path: r.URL.Path, query: r.URL.RawQuery}
 		if b, _ := io.ReadAll(r.Body); len(b) > 0 {
 			if err := json.Unmarshal(b, &rec.body); err != nil {
 				t.Errorf("request body is not a JSON object: %s", b)
@@ -55,7 +55,7 @@ func assertNoRemovedPolicyKeys(t *testing.T, body map[string]any) {
 	}
 }
 
-func onlyRequest(t *testing.T, reqs *[]recordedRequest) recordedRequest {
+func onlyRequest(t *testing.T, reqs *[]policyRecordedRequest) policyRecordedRequest {
 	t.Helper()
 	if len(*reqs) != 1 {
 		t.Fatalf("expected 1 request, got %d: %+v", len(*reqs), *reqs)

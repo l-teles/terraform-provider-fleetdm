@@ -204,6 +204,7 @@ func testAccFleetMaintainedAppDataSourceConfig_byName(serverURL string) string {
 provider "fleetdm" {
   server_address = "` + serverURL + `"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 data "fleetdm_fleet_maintained_app" "test" {
@@ -276,6 +277,7 @@ func testAccFleetMaintainedAppDataSourceConfig_byIDPlatformMismatch(serverURL st
 provider "fleetdm" {
   server_address = "` + serverURL + `"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 data "fleetdm_fleet_maintained_app" "test" {
@@ -290,6 +292,7 @@ func testAccFleetMaintainedAppDataSourceConfig_byIDNameMismatch(serverURL string
 provider "fleetdm" {
   server_address = "` + serverURL + `"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 data "fleetdm_fleet_maintained_app" "test" {
@@ -304,6 +307,7 @@ func testAccFleetMaintainedAppDataSourceConfig_byID(serverURL string) string {
 provider "fleetdm" {
   server_address = "` + serverURL + `"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 data "fleetdm_fleet_maintained_app" "test" {
@@ -317,6 +321,7 @@ func testAccFleetMaintainedAppDataSourceConfig_byNameAndPlatform(serverURL strin
 provider "fleetdm" {
   server_address = "` + serverURL + `"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 data "fleetdm_fleet_maintained_app" "test" {
@@ -331,6 +336,7 @@ func testAccFleetMaintainedAppDataSourceConfig_platformNoMatch(serverURL string)
 provider "fleetdm" {
   server_address = "` + serverURL + `"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 data "fleetdm_fleet_maintained_app" "test" {
@@ -345,6 +351,7 @@ func testAccFleetMaintainedAppDataSourceConfig_invalidPlatform(serverURL string)
 provider "fleetdm" {
   server_address = "` + serverURL + `"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 data "fleetdm_fleet_maintained_app" "test" {
@@ -377,6 +384,7 @@ func testAccFleetMaintainedAppDataSourceConfig_ambiguousName(serverURL string) s
 provider "fleetdm" {
   server_address = "` + serverURL + `"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 data "fleetdm_fleet_maintained_app" "test" {
@@ -428,6 +436,7 @@ func testAccFleetMaintainedAppDataSourceConfig_byIDWithTeamID(serverURL string) 
 provider "fleetdm" {
   server_address = "` + serverURL + `"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 data "fleetdm_fleet_maintained_app" "test" {

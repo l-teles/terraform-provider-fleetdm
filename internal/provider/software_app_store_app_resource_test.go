@@ -17,6 +17,7 @@ func testAccSoftwareAppStoreAppConfig(serverURL string) string {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_app_store_app" "test" {
@@ -70,6 +71,7 @@ func TestAccSoftwareAppStoreAppResource_wrongTypeOnImport(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_app_store_app" "imp" {
@@ -107,6 +109,7 @@ func TestAccSoftwareAppStoreAppResource_labelLifecycle(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_app_store_app" "test" {
@@ -256,6 +259,7 @@ func TestAccSoftwareAppStoreAppResource_installDuringSetupLifecycle(t *testing.T
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_app_store_app" "test" {
@@ -348,6 +352,7 @@ func TestAccSoftwareAppStoreAppResource_displayNameLifecycle(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_app_store_app" "test" {
@@ -408,6 +413,7 @@ func TestAccSoftwareAppStoreAppResource_labelsIncludeAllLifecycle(t *testing.T) 
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_app_store_app" "test" {
@@ -476,6 +482,7 @@ func testAccVPPConfig(serverURL, extra string) string {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_app_store_app" "test" {
