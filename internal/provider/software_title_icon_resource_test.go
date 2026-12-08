@@ -401,6 +401,7 @@ func testAccSoftwareTitleIconConfig(serverURL, iconPath string) string {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_title_icon" "test" {
@@ -522,6 +523,7 @@ func TestAccSoftwareTitleIconResource_filenameOnlyChange(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_title_icon" "test" {
@@ -635,6 +637,7 @@ func TestAccSoftwareTitleIconResource_rejectsEmptyFilename(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_title_icon" "test" {
@@ -716,6 +719,7 @@ func TestAccSoftwareTitleIconResource_recreateOnTitleChange(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_title_icon" "test" {
