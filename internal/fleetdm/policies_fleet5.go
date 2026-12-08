@@ -39,7 +39,7 @@ func oneAutomation(wanted []string) (string, error) {
 	for i, a := range wanted {
 		attrs[i] = policyAutomationAttr[a]
 	}
-	return "", fmt.Errorf("Fleet 5 allows one automation per policy, but the policy sets %s", strings.Join(attrs, ", "))
+	return "", fmt.Errorf("a policy can have only one automation on Fleet 5, but this one sets %s", strings.Join(attrs, ", "))
 }
 
 // toJSONMap renders v as a JSON object map, so a Fleet 5 body can be derived

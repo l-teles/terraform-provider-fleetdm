@@ -177,7 +177,7 @@ func TestAccPolicyResource_fleet5Automations(t *testing.T) {
 			},
 			{
 				Config:      fleet5PolicyConfig(f.srv.URL, "script_id = 9\n  conditional_access_enabled = true"),
-				ExpectError: regexp.MustCompile(`(?s)Fleet\s+5\s+allows\s+one\s+automation\s+per\s+policy`),
+				ExpectError: regexp.MustCompile(`(?s)only\s+one\s+automation\s+on\s+Fleet\s+5`),
 			},
 		},
 	})
