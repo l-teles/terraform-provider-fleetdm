@@ -48,6 +48,12 @@ type Client struct {
 	// against the Fleet UI remain a user-facing concern — documented on
 	// the install_during_setup attribute.
 	setupExperienceMu sync.Map
+
+	// serverVersionOverride, when set, replaces the version lookup.
+	serverVersionOverride string
+	// versionMu guards cachedVersion, the server version once looked up.
+	versionMu     sync.Mutex
+	cachedVersion string
 }
 
 // ClientConfig holds configuration options for creating a new Client.
@@ -63,6 +69,10 @@ type ClientConfig struct {
 
 	// Timeout is the timeout for HTTP requests in seconds. Defaults to 30.
 	Timeout int
+
+	// ServerVersion, when set (e.g. "4.95.0"), is used instead of asking the
+	// server, for tokens that can't read the version endpoint.
+	ServerVersion string
 }
 
 // NewClient creates a new FleetDM API client.
@@ -88,6 +98,13 @@ func NewClient(config ClientConfig) (*Client, error) {
 	}
 
 	baseURL := fmt.Sprintf("%s://%s/api/v1/fleet", parsedURL.Scheme, parsedURL.Host)
+
+	serverVersion := strings.TrimSpace(config.ServerVersion)
+	if serverVersion != "" {
+		if major, _, ok := ParseMajorMinor(serverVersion); !ok || major < 1 {
+			return nil, fmt.Errorf("invalid server version %q: expected a version like 4.95.0", config.ServerVersion)
+		}
+	}
 
 	// Set default timeout
 	timeout := config.Timeout
@@ -120,6 +137,8 @@ func NewClient(config ClientConfig) (*Client, error) {
 		APIKey:     config.APIKey,
 		HTTPClient: httpClient,
 		UserAgent:  "terraform-provider-fleetdm",
+
+		serverVersionOverride: serverVersion,
 	}, nil
 }
 

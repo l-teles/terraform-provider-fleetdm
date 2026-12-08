@@ -372,24 +372,13 @@ func fleetServerBefore(ctx context.Context, client *fleetdm.Client, major, minor
 // fleetServerVersionBefore is fleetServerBefore that also reports whether the
 // version could be determined.
 func fleetServerVersionBefore(ctx context.Context, client *fleetdm.Client, major, minor int64) (before, known bool) {
-	v, err := client.GetVersion(ctx)
+	v, err := client.ServerVersion(ctx)
 	if err != nil {
 		return false, false
 	}
-	gotMajor, gotMinor, ok := parseMajorMinor(v.Version)
+	gotMajor, gotMinor, ok := fleetdm.ParseMajorMinor(v)
 	if !ok || gotMajor < 1 {
 		return false, false
 	}
 	return gotMajor < major || (gotMajor == major && gotMinor < minor), true
-}
-
-// parseMajorMinor reads the major and minor numbers from "4.93.0", "v4.93.0-rc1" and the like.
-func parseMajorMinor(version string) (major, minor int64, ok bool) {
-	parts := strings.SplitN(strings.TrimPrefix(version, "v"), ".", 3)
-	if len(parts) < 2 {
-		return 0, 0, false
-	}
-	major, err1 := strconv.ParseInt(parts[0], 10, 64)
-	minor, err2 := strconv.ParseInt(parts[1], 10, 64)
-	return major, minor, err1 == nil && err2 == nil
 }
