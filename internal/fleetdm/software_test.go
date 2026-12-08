@@ -1177,6 +1177,9 @@ func TestClient_AddFleetMaintainedApp(t *testing.T) {
 		}
 
 		if r.Method == http.MethodGet && r.URL.Path == "/api/v1/fleet/software/titles/200" {
+			if got := r.URL.Query().Get("team_id"); got != "5" {
+				t.Errorf("expected team_id=5 on the title read, got %q", got)
+			}
 			json.NewEncoder(w).Encode(getSoftwareTitleResponse{
 				SoftwareTitle: &SoftwareTitle{
 					ID:     200,
@@ -1199,7 +1202,7 @@ func TestClient_AddFleetMaintainedApp(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-api-key", VerifyTLS: false, ServerVersion: "4.95.0"})
 	title, err := client.AddFleetMaintainedApp(context.Background(), &AddFleetMaintainedAppRequest{
 		FleetMaintainedAppID: 1,
 		TeamID:               5,
@@ -2297,5 +2300,35 @@ func TestClient_ListSoftwareVersionsAITool(t *testing.T) {
 	}
 	if len(versions) != 2 || versions[0].AITool == nil || !*versions[0].AITool || versions[1].AITool != nil {
 		t.Errorf("expected ai_tool true then nil, got %+v", versions)
+	}
+}
+
+func TestClient_AddFleetMaintainedApp_fleet5(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"5.0.0"}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/fleet/software/fleet_maintained_apps":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if _, ok := body["team_id"]; ok || body["fleet_id"] != float64(5) {
+				t.Errorf("expected fleet_id 5 and no team_id, got %v", body)
+			}
+			_, _ = w.Write([]byte(`{"software_title_id":200}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/fleet/software/titles/200":
+			if q := r.URL.Query(); q.Has("team_id") || q.Get("fleet_id") != "5" {
+				t.Errorf("expected fleet_id=5 and no team_id, got %q", r.URL.RawQuery)
+			}
+			_, _ = w.Write([]byte(`{"software_title":{"id":200,"name":"Firefox"}}`))
+		default:
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+	}))
+	defer server.Close()
+
+	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "k"})
+	title, err := client.AddFleetMaintainedApp(context.Background(), &AddFleetMaintainedAppRequest{FleetMaintainedAppID: 1, TeamID: 5})
+	if err != nil || title.ID != 200 {
+		t.Fatalf("AddFleetMaintainedApp = %+v, %v", title, err)
 	}
 }
