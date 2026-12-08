@@ -107,12 +107,13 @@ func (c *Client) isFleet5(ctx context.Context) bool {
 	return false
 }
 
-// fleet5FromServer reports whether the version the client uses is the one the
-// server reported, rather than the server_version override.
+// fleet5FromServer reports whether the server itself reported Fleet 5 or
+// later, as opposed to the server_version override saying so.
 func (c *Client) fleet5FromServer() bool {
 	c.versionMu.Lock()
 	defer c.versionMu.Unlock()
-	return c.cachedVersion != ""
+	major, _, ok := ParseMajorMinor(c.cachedVersion)
+	return ok && major >= 5
 }
 
 // fleetIDKey returns the name Fleet expects for a fleet ID parameter: Fleet 5

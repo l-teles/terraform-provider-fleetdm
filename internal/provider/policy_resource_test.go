@@ -2412,3 +2412,59 @@ resource "fleetdm_policy" "test" {
 		},
 	})
 }
+
+// Unassigned (team_id = 0) policies accept script, software and profile
+// automations, but calendar events stay fleet-only. Plan-only against a mock,
+// since ValidateConfig decides before any request.
+func TestPolicyResource_unassignedAutomationsAtPlan(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"version":"5.0.0"}`))
+	}))
+	defer server.Close()
+	provider := `
+provider "fleetdm" {
+  server_address = "` + server.URL + `"
+  api_key        = "test-token"
+}
+`
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: provider + `
+resource "fleetdm_policy" "test" {
+  name      = "unassigned"
+  query     = "SELECT 1;"
+  team_id   = 0
+  script_id = 3
+}
+`,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+			},
+			{
+				Config: provider + `
+resource "fleetdm_policy" "test" {
+  name                    = "unassigned"
+  query                   = "SELECT 1;"
+  team_id                 = 0
+  calendar_events_enabled = true
+}
+`,
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile("team_id required"),
+			},
+			{
+				Config: provider + `
+resource "fleetdm_policy" "test" {
+  name      = "global"
+  query     = "SELECT 1;"
+  script_id = 3
+}
+`,
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile("team_id required"),
+			},
+		},
+	})
+}

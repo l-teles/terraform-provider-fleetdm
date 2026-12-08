@@ -187,7 +187,7 @@ func (r *PolicyResource) Schema(ctx context.Context, req resource.SchemaRequest,
 				PlanModifiers: []planmodifier.Int64{
 					int64planmodifier.RequiresReplace(),
 				},
-				MarkdownDescription: "The ID of the team this policy belongs to. If not specified, the policy is global. Changing this field forces the policy to be destroyed and recreated — Fleet stores team and global policies under separate endpoints, so a policy cannot be moved in-place. The team-only fields below (`type` = `\"patch\"`, `patch_software_title_id`, `software_title_id`, `software_package_id`, `script_id`, `profile_uuid`, `calendar_events_enabled`, `conditional_access_enabled`, `conditional_access_bypass_enabled`) require this to be set.",
+				MarkdownDescription: "The ID of the team this policy belongs to. `0` is Unassigned (\"No team\"), which also accepts `script_id`, `software_title_id`, `software_package_id` and `profile_uuid`. If not specified, the policy is global. Changing this field forces the policy to be destroyed and recreated — Fleet stores team and global policies under separate endpoints, so a policy cannot be moved in-place. The team-only fields below (`type` = `\"patch\"`, `patch_software_title_id`, `software_title_id`, `software_package_id`, `script_id`, `profile_uuid`, `calendar_events_enabled`, `conditional_access_enabled`, `conditional_access_bypass_enabled`) require this to be set.",
 			},
 			"type": schema.StringAttribute{
 				Optional: true,
@@ -674,27 +674,31 @@ func (r *PolicyResource) ValidateConfig(ctx context.Context, req resource.Valida
 	type teamOnly struct {
 		attrPath string
 		isSet    bool
+		// unassignedOK means Fleet also accepts the field on Unassigned
+		// (team_id = 0) policies.
+		unassignedOK bool
 	}
 	// "Set" means "explicitly written in HCL" (config is non-null and
 	// non-unknown). For booleans, an explicit `false` still counts as
 	// set — the user wrote the line, even if the value happens to match
 	// the default — so we don't gate on .ValueBool() here.
 	checks := []teamOnly{
-		{"script_id", !data.ScriptID.IsNull() && !data.ScriptID.IsUnknown()},
-		{"software_title_id", !data.SoftwareTitleID.IsNull() && !data.SoftwareTitleID.IsUnknown()},
-		{"software_package_id", !data.SoftwarePackageID.IsNull() && !data.SoftwarePackageID.IsUnknown()},
-		{"profile_uuid", !data.ProfileUUID.IsNull() && !data.ProfileUUID.IsUnknown()},
-		{"calendar_events_enabled", !data.CalendarEventsEnabled.IsNull() && !data.CalendarEventsEnabled.IsUnknown()},
-		{"conditional_access_enabled", !data.ConditionalAccessEnabled.IsNull() && !data.ConditionalAccessEnabled.IsUnknown()},
-		{"conditional_access_bypass_enabled", !data.ConditionalAccessBypassEnabled.IsNull() && !data.ConditionalAccessBypassEnabled.IsUnknown()},
-		{"continuous_automations_enabled", !data.ContinuousAutomationsEnabled.IsNull() && !data.ContinuousAutomationsEnabled.IsUnknown()},
-		{"patch_when_closed", !data.PatchWhenClosed.IsNull() && !data.PatchWhenClosed.IsUnknown()},
-		{"notify_before_patching", !data.NotifyBeforePatching.IsNull() && !data.NotifyBeforePatching.IsUnknown()},
-		{"patch_deadline", !data.PatchDeadline.IsNull() && !data.PatchDeadline.IsUnknown()},
+		{"script_id", !data.ScriptID.IsNull() && !data.ScriptID.IsUnknown(), true},
+		{"software_title_id", !data.SoftwareTitleID.IsNull() && !data.SoftwareTitleID.IsUnknown(), true},
+		{"software_package_id", !data.SoftwarePackageID.IsNull() && !data.SoftwarePackageID.IsUnknown(), true},
+		{"profile_uuid", !data.ProfileUUID.IsNull() && !data.ProfileUUID.IsUnknown(), true},
+		{"calendar_events_enabled", !data.CalendarEventsEnabled.IsNull() && !data.CalendarEventsEnabled.IsUnknown(), false},
+		{"conditional_access_enabled", !data.ConditionalAccessEnabled.IsNull() && !data.ConditionalAccessEnabled.IsUnknown(), false},
+		{"conditional_access_bypass_enabled", !data.ConditionalAccessBypassEnabled.IsNull() && !data.ConditionalAccessBypassEnabled.IsUnknown(), false},
+		{"continuous_automations_enabled", !data.ContinuousAutomationsEnabled.IsNull() && !data.ContinuousAutomationsEnabled.IsUnknown(), false},
+		{"patch_when_closed", !data.PatchWhenClosed.IsNull() && !data.PatchWhenClosed.IsUnknown(), false},
+		{"notify_before_patching", !data.NotifyBeforePatching.IsNull() && !data.NotifyBeforePatching.IsUnknown(), false},
+		{"patch_deadline", !data.PatchDeadline.IsNull() && !data.PatchDeadline.IsUnknown(), false},
 	}
+	unassigned := teamKnown && !data.TeamID.IsNull() && data.TeamID.ValueInt64() == 0
 	if teamKnown && !teamSet {
 		for _, c := range checks {
-			if c.isSet {
+			if c.isSet && (!unassigned || !c.unassignedOK) {
 				resp.Diagnostics.AddAttributeError(
 					path.Root(c.attrPath),
 					"team_id required",

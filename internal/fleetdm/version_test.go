@@ -289,3 +289,14 @@ func TestClient_isFleet5_unknownClearsOnSuccess(t *testing.T) {
 		t.Error("versionUnknown should clear once the version is known")
 	}
 }
+
+// Only a Fleet 5 version the server itself reported counts, not any cached
+// version and not the override.
+func TestClient_fleet5FromServer(t *testing.T) {
+	for version, want := range map[string]bool{"": false, "4.95.0": false, "5.0.0": true, "6.1.0": true} {
+		client := &Client{cachedVersion: version, serverVersionOverride: "5.0.0"}
+		if got := client.fleet5FromServer(); got != want {
+			t.Errorf("fleet5FromServer with cached %q = %v, want %v", version, got, want)
+		}
+	}
+}
