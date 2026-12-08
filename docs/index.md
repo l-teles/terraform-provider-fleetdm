@@ -72,5 +72,6 @@ Or use environment variables:
 
 - `api_key` (String, Sensitive) The API key for authenticating with the FleetDM API. Can also be set via the `FLEETDM_API_TOKEN` environment variable.
 - `server_address` (String) The address of the FleetDM server (e.g., `https://fleet.example.com`). Can also be set via the `FLEETDM_URL` environment variable.
+- `server_version` (String) The Fleet server version (e.g. `5.0.0`). Fleet 4 and Fleet 5 expect different API requests, so the provider reads the version from the server. Set this only when the API token can't read it, such as an API-only user whose allowed endpoints leave out "Get Fleet version". Can also be set via the `FLEETDM_SERVER_VERSION` environment variable.
 - `timeout` (Number) The timeout for API requests in seconds. Defaults to `30`.
 - `verify_tls` (Boolean) Whether to verify the server's TLS certificate. Defaults to `true`. Can also be set via the `FLEETDM_VERIFY_TLS` environment variable (set to `false` or `0` to disable).
