@@ -56,11 +56,14 @@ var fleet5KeyRules = []fleet5KeyRule{
 		replacement: "Fleet 5 sends a policy to the failing policies webhook when the policy's automation is webhook_or_ticket; remove policy_ids"},
 }
 
-// Fleet 5 moved the Windows managed local account setting out of
+// Managed local account keys. Fleet 5 moved the Windows setting out of
 // mdm.windows_settings into mdm.setup_experience.
 const (
-	windowsMLALegacyKey = "enable_managed_local_account"
-	windowsMLAKey       = "windows_managed_local_account_enabled"
+	// legacyMLAKey is the Fleet 4 name of both the macOS and Windows flags.
+	legacyMLAKey  = "enable_managed_local_account"
+	windowsMLAKey = "windows_managed_local_account_enabled"
+	// renamedMLAKey is Fleet 4.9x's setup_experience name for the macOS flag.
+	renamedMLAKey = "enable_create_local_admin_account"
 )
 
 // walkedKeys are the only keys walkJSON descends into: the scopes the rules
@@ -218,11 +221,11 @@ func moveWindowsMLAToSetupExperience(mdm jsonObject) error {
 	if err != nil || !ok {
 		return err
 	}
-	val, ok := ws[windowsMLALegacyKey]
+	val, ok := ws[legacyMLAKey]
 	if !ok {
 		return nil
 	}
-	delete(ws, windowsMLALegacyKey)
+	delete(ws, legacyMLAKey)
 	if len(ws) == 0 {
 		delete(mdm, "windows_settings")
 	} else if err := setChild(mdm, "windows_settings", ws); err != nil {
@@ -261,6 +264,13 @@ func addFleet4Names(obj jsonObject, scope string) error {
 			return err
 		}
 	}
+	// Fleet 4.9x names the managed account flag enable_create_local_admin_account
+	// in setup_experience; copy it so a macos_setup made from it keeps the flag.
+	if v, ok := obj[renamedMLAKey]; ok && scope == "setup_experience" {
+		if _, exists := obj[legacyMLAKey]; !exists {
+			obj[legacyMLAKey] = v
+		}
+	}
 	for _, r := range fleet5KeyRules {
 		if r.newKey == "" || !ruleMatches(r, scope) {
 			continue
@@ -292,10 +302,10 @@ func copyWindowsMLAToWindowsSettings(mdm jsonObject) error {
 	if ws == nil {
 		ws = jsonObject{}
 	}
-	if _, exists := ws[windowsMLALegacyKey]; exists {
+	if _, exists := ws[legacyMLAKey]; exists {
 		return nil
 	}
-	ws[windowsMLALegacyKey] = val
+	ws[legacyMLAKey] = val
 	return setChild(mdm, "windows_settings", ws)
 }
 

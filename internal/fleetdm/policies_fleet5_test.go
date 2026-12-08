@@ -89,6 +89,22 @@ func TestClient_Fleet5_CreatePolicy(t *testing.T) {
 		}
 	})
 
+	t.Run("unassigned keeps fleet_id 0", func(t *testing.T) {
+		client, reqs := fleet5PolicyServer(t, `{"policy":{"id":4,"name":"p","fleet_id":0}}`)
+		unassigned := 0
+		p, err := client.CreatePolicy(ctx, &unassigned, CreatePolicyRequest{Name: "p", Query: "SELECT 1;"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := onlyRequest(t, reqs)
+		if v, ok := r.body["fleet_id"]; !ok || v != float64(0) {
+			t.Errorf("Unassigned create body = %v, want fleet_id 0", r.body)
+		}
+		if p.TeamID == nil || *p.TeamID != 0 {
+			t.Errorf("TeamID = %v, want 0 for an Unassigned policy", p.TeamID)
+		}
+	})
+
 	t.Run("fleet with calendar", func(t *testing.T) {
 		client, reqs := fleet5PolicyServer(t, resp)
 		p, err := client.CreatePolicy(ctx, &team, CreatePolicyRequest{Name: "p", Query: "SELECT 1;", CalendarEventsEnabled: true})
@@ -270,7 +286,11 @@ func TestClient_Fleet5_PolicyPaths(t *testing.T) {
 	if err := client.SetPolicyInstallSoftwareTitleID(ctx, 3, &team, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := client.SetPolicyPatchSoftwareTitleID(ctx, 3, &team, nil); err != nil {
+	if err := client.SetPolicyPatchSoftwareTitleID(ctx, 3, &team, nil); err == nil || !strings.Contains(err.Error(), "delete the policy first") {
+		t.Fatalf("patch detach on Fleet 5 = %v, want an error asking to delete the policy", err)
+	}
+	unassigned := 0
+	if _, err := client.ListPolicies(ctx, ListPoliciesOptions{TeamID: &unassigned}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -280,6 +300,7 @@ func TestClient_Fleet5_PolicyPaths(t *testing.T) {
 		{http.MethodGet, "/api/v1/fleet/policies/3", ""},
 		{http.MethodPost, "/api/v1/fleet/policies/delete", ""},
 		{http.MethodPatch, "/api/v1/fleet/policies/3", ""},
+		{http.MethodGet, "/api/v1/fleet/policies", "fleet_id=0"},
 	}
 	if len(*reqs) != len(want) {
 		t.Fatalf("got %d requests, want %d (the patch detach sends none): %+v", len(*reqs), len(want), *reqs)

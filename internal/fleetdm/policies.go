@@ -317,6 +317,12 @@ func isTeamScoped(teamID *int) bool {
 	return teamID != nil && *teamID > 0
 }
 
+// hasFleet5Scope reports whether a Fleet 5 policy request names a scope:
+// fleet_id 0 is "Unassigned", and leaving it out means "All fleets".
+func hasFleet5Scope(teamID *int) bool {
+	return teamID != nil && *teamID >= 0
+}
+
 // policyScopeName names a policy scope in error messages.
 func policyScopeName(teamID *int) string {
 	if isTeamScoped(teamID) {
@@ -443,7 +449,7 @@ func (c *Client) ListPolicies(ctx context.Context, opts ListPoliciesOptions) ([]
 		return nil, fmt.Errorf("failed to list %s: %w", scope, err)
 	}
 	params := opts.queryParams()
-	if five && isTeamScoped(opts.TeamID) {
+	if five && hasFleet5Scope(opts.TeamID) {
 		if params == nil {
 			params = map[string]string{}
 		}
@@ -582,15 +588,14 @@ func (c *Client) ListPoliciesByPatchSoftwareTitleID(ctx context.Context, titleID
 // affected.
 //
 // Fleet 5 rejects patch_software_title_id, and a patch policy's app can't
-// change there, so on Fleet 5 nothing is sent and the title delete's 409
-// names the patch policy instead.
+// change there, so on Fleet 5 it returns an error without sending anything.
 func (c *Client) SetPolicyPatchSoftwareTitleID(ctx context.Context, policyID int, teamID *int, softwareTitleID *int) error {
 	base, five, err := c.policiesPath(ctx, teamID)
 	if err != nil {
 		return fmt.Errorf("failed to update policy %d patch_software: %w", policyID, err)
 	}
 	if five {
-		return nil
+		return fmt.Errorf("fleet 5 can't change the app of patch policy %d; delete the policy first", policyID)
 	}
 	body := struct {
 		PatchSoftwareTitleID *int `json:"patch_software_title_id"`

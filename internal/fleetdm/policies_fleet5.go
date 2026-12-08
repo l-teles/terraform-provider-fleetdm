@@ -97,7 +97,7 @@ func (r CreatePolicyRequest) fleet5Body(teamID *int) (map[string]any, error) {
 	if automation != "" {
 		body["automation_type"] = automation
 	}
-	if isTeamScoped(teamID) {
+	if hasFleet5Scope(teamID) {
 		body["fleet_id"] = *teamID
 	}
 	return body, nil

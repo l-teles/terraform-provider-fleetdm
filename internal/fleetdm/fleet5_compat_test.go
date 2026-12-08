@@ -241,3 +241,19 @@ func TestUpdateSetupExperience_fleet5Body(t *testing.T) {
 	got := strings.TrimPrefix((*bodies)[0], "PATCH /api/v1/fleet/setup_experience ")
 	assertJSONEqual(t, []byte(got), `{"fleet_id":2,"macos_require_all_software":true,"macos_managed_local_account_enabled":true}`)
 }
+
+// A setup_experience that names the macOS managed account flag the Fleet 4.9x
+// way keeps it when the response is given a macos_setup object.
+func TestFromFleet5Response_renamedManagedAccountFlag(t *testing.T) {
+	out, err := fromFleet5Response([]byte(`{"mdm":{"setup_experience":{"enable_create_local_admin_account":true}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h setupExperienceMDMHolder
+	if err := json.Unmarshal(out, &h); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.settings(); got == nil || got.EnableManagedLocalAccount == nil || !*got.EnableManagedLocalAccount {
+		t.Errorf("EnableManagedLocalAccount = %+v, want true from %s", got, out)
+	}
+}

@@ -53,22 +53,24 @@ func detachPoliciesBeforeTitleDelete(ctx context.Context, client *fleetdm.Client
 		)
 		return diags
 	}
-	for _, p := range install {
-		if err := client.SetPolicyInstallSoftwareTitleID(ctx, p.ID, teamID, nil); err != nil {
-			var diags diag.Diagnostics
-			diags.AddError(
-				"Error detaching install_software automation",
-				fmt.Sprintf("Could not detach install_software automation from policy %d (%q) before delete: %s", p.ID, p.Name, err.Error()),
-			)
-			return diags
-		}
-	}
+	// Patch policies go first: Fleet 5 can't detach them, and failing there
+	// leaves the install automations untouched.
 	for _, p := range patch {
 		if err := client.SetPolicyPatchSoftwareTitleID(ctx, p.ID, teamID, nil); err != nil {
 			var diags diag.Diagnostics
 			diags.AddError(
 				"Error detaching patch_software automation",
 				fmt.Sprintf("Could not detach patch_software automation from policy %d (%q) before delete: %s", p.ID, p.Name, err.Error()),
+			)
+			return diags
+		}
+	}
+	for _, p := range install {
+		if err := client.SetPolicyInstallSoftwareTitleID(ctx, p.ID, teamID, nil); err != nil {
+			var diags diag.Diagnostics
+			diags.AddError(
+				"Error detaching install_software automation",
+				fmt.Sprintf("Could not detach install_software automation from policy %d (%q) before delete: %s", p.ID, p.Name, err.Error()),
 			)
 			return diags
 		}
