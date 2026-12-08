@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // VersionInfo represents FleetDM server version information.
@@ -34,32 +35,41 @@ func (c *Client) GetVersion(ctx context.Context) (*VersionInfo, error) {
 // reported version wins, so a wrong override can't switch the API shape; the
 // override is used only when the server can't be asked or reports no usable
 // version. A usable version is cached for the client's lifetime, and so is a
-// refusal (401, 403 or 404) or an unusable version; other failures are retried.
+// refusal (401, 403 or 404) or an unusable version; other failures are
+// retried once versionRetryAfter has passed.
 func (c *Client) ServerVersion(ctx context.Context) (string, error) {
 	c.versionMu.Lock()
 	defer c.versionMu.Unlock()
+	var lookupErr error
 	if c.cachedVersion == "" && c.versionErr == nil {
-		v, err := c.GetVersion(ctx)
-		switch {
-		case err == nil:
-			if major, _, ok := ParseMajorMinor(v.Version); ok && major >= 1 {
-				c.cachedVersion = v.Version
-			} else {
-				c.versionErr = fmt.Errorf("the Fleet server reported version %q", v.Version)
+		if c.retryErr != nil && time.Since(c.retryErrAt) < c.versionRetryAfter {
+			lookupErr = c.retryErr
+		} else {
+			v, err := c.GetVersion(ctx)
+			c.retryErr = nil
+			switch {
+			case err == nil:
+				if major, _, ok := ParseMajorMinor(v.Version); ok && major >= 1 {
+					c.cachedVersion = v.Version
+				} else {
+					c.versionErr = fmt.Errorf("the Fleet server reported version %q", v.Version)
+				}
+			case isRefusal(err):
+				c.versionErr = err
+			default:
+				c.retryErr, c.retryErrAt, lookupErr = err, time.Now(), err
 			}
-		case isRefusal(err):
-			c.versionErr = err
-		case c.serverVersionOverride == "":
-			return "", err
 		}
 	}
-	if c.cachedVersion != "" {
+	switch {
+	case c.cachedVersion != "":
 		return c.cachedVersion, nil
-	}
-	if c.serverVersionOverride != "" {
+	case c.serverVersionOverride != "":
 		return c.serverVersionOverride, nil
+	case c.versionErr != nil:
+		return "", c.versionErr
 	}
-	return "", c.versionErr
+	return "", lookupErr
 }
 
 // isRefusal reports whether err is a 401, 403 or 404 from Fleet.
@@ -95,6 +105,14 @@ func (c *Client) isFleet5(ctx context.Context) bool {
 	}
 	c.versionUnknown.Store(true)
 	return false
+}
+
+// fleet5FromServer reports whether the version the client uses is the one the
+// server reported, rather than the server_version override.
+func (c *Client) fleet5FromServer() bool {
+	c.versionMu.Lock()
+	defer c.versionMu.Unlock()
+	return c.cachedVersion != ""
 }
 
 // fleetIDKey returns the name Fleet expects for a fleet ID parameter: Fleet 5

@@ -96,7 +96,7 @@ func TestAccSoftwareCustomPackageResource_basic(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 		case r.URL.Path == "/api/v1/fleet/version":
 			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			// Delete handler enumerates policies to detach install_software /
 			// patch_software automation before issuing the DELETE. CI's
 			// free-tier Fleet has no teams, so only the global endpoint is hit.
@@ -172,7 +172,7 @@ func TestAccSoftwareCustomPackageResource_omittedScriptsNoDiff(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 		case r.URL.Path == "/api/v1/fleet/version":
 			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
 		default:
 			http.NotFound(w, r)

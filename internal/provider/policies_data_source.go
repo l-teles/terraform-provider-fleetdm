@@ -65,7 +65,7 @@ func (d *PoliciesDataSource) Schema(ctx context.Context, req datasource.SchemaRe
 		Attributes: map[string]schema.Attribute{
 			"team_id": schema.Int64Attribute{
 				Optional:            true,
-				MarkdownDescription: "Filter policies by team ID. If not specified, global policies are returned.",
+				MarkdownDescription: "Filter policies by team ID. `0` returns the Unassigned (\"No team\") policies. If not specified, global policies are returned.",
 			},
 			"platform": schema.StringAttribute{
 				Optional:            true,

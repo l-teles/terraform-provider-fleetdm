@@ -347,3 +347,32 @@ func TestPolicy_UnmarshalJSON_bothShapes(t *testing.T) {
 		})
 	}
 }
+
+// Fleet 0 is Unassigned ("No team") on both versions, never global.
+func TestPolicies_fleetZeroIsUnassigned(t *testing.T) {
+	ctx := context.Background()
+	unassigned := 0
+	cases := map[string]struct{ createPath, listPath, listFleetID string }{
+		"4.95.0": {"/api/v1/fleet/fleets/0/policies", "/api/v1/fleet/fleets/0/policies", ""},
+		"5.0.0":  {"/api/v1/fleet/policies", "/api/v1/fleet/policies", "0"},
+	}
+	for version, want := range cases {
+		client, reqs, _ := recordingServer(t, version, `{"policy":{"id":1,"fleet_id":0},"policies":[]}`)
+		if _, err := client.CreatePolicy(ctx, &unassigned, CreatePolicyRequest{Name: "p", Query: "SELECT 1;"}); err != nil {
+			t.Fatalf("%s: CreatePolicy: %v", version, err)
+		}
+		if _, err := client.ListPolicies(ctx, ListPoliciesOptions{TeamID: &unassigned}); err != nil {
+			t.Fatalf("%s: ListPolicies: %v", version, err)
+		}
+		if got := (*reqs)[0].Path; got != want.createPath {
+			t.Errorf("%s: create path = %s, want %s", version, got, want.createPath)
+		}
+		got := (*reqs)[1]
+		if fid := strings.Join(got.Query["fleet_id"], ","); got.Path != want.listPath || fid != want.listFleetID {
+			t.Errorf("%s: list = %s fleet_id=%q, want %s fleet_id=%q", version, got.Path, fid, want.listPath, want.listFleetID)
+		}
+	}
+	if got := policyScopeName(&unassigned); got != "Unassigned" {
+		t.Errorf("policyScopeName(0) = %q, want Unassigned", got)
+	}
+}

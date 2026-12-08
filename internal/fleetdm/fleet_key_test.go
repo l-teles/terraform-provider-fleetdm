@@ -174,21 +174,34 @@ func TestFleetKey_unknownVersionSendsFleet4Request(t *testing.T) {
 	}
 }
 
-// Report delete is the same request on every version, and needs no version
-// lookup: a wrong version must not turn a delete by ID into a delete by name.
-func TestDeleteQuery_sameRequestOnEveryVersion(t *testing.T) {
-	for _, version := range []string{"4.95.0", "5.0.0", ""} {
-		client, reqs, versionCalls := recordingServer(t, version, `{"deleted":1}`)
-		if err := client.DeleteQuery(context.Background(), 7); err != nil {
-			t.Fatalf("%q: DeleteQuery: %v", version, err)
-		}
-		r := (*reqs)[0]
-		if r.Method != http.MethodPost || r.Path != "/api/v1/fleet/reports/delete" || string(r.JSON["ids"]) != "[7]" {
-			t.Errorf("%q: want POST /reports/delete {ids:[7]}, got %s %s %v", version, r.Method, r.Path, r.JSON)
-		}
-		if *versionCalls != 0 {
-			t.Errorf("%q: report delete looked up the version %d times", version, *versionCalls)
-		}
+// Report delete uses each version's single-report route, and falls back to
+// the batch route, which is by ID everywhere, when only the override says
+// Fleet 5: on Fleet 4, DELETE /reports/{x} deletes by name.
+func TestDeleteQuery_routePerVersion(t *testing.T) {
+	cases := []struct {
+		name, version, override, method, path string
+	}{
+		{"Fleet 4", "4.95.0", "", http.MethodDelete, "/api/v1/fleet/reports/id/7"},
+		{"Fleet 5", "5.0.0", "", http.MethodDelete, "/api/v1/fleet/reports/7"},
+		{"Fleet 4 with a wrong override", "4.95.0", "5.0.0", http.MethodDelete, "/api/v1/fleet/reports/id/7"},
+		{"unknown version", "", "", http.MethodDelete, "/api/v1/fleet/reports/id/7"},
+		{"unknown version, Fleet 5 override", "", "5.0.0", http.MethodPost, "/api/v1/fleet/reports/delete"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, reqs, _ := recordingServer(t, tc.version, `{"deleted":1}`)
+			client.serverVersionOverride = tc.override
+			if err := client.DeleteQuery(context.Background(), 7); err != nil {
+				t.Fatalf("DeleteQuery: %v", err)
+			}
+			r := (*reqs)[0]
+			if r.Method != tc.method || r.Path != tc.path {
+				t.Fatalf("got %s %s, want %s %s", r.Method, r.Path, tc.method, tc.path)
+			}
+			if tc.method == http.MethodPost && string(r.JSON["ids"]) != "[7]" {
+				t.Errorf("batch delete body = %v, want ids [7]", r.JSON)
+			}
+		})
 	}
 }
 
@@ -265,13 +278,20 @@ func TestListHosts_removedFilterNames(t *testing.T) {
 		}
 	}
 
-	// software_version_id wins over the old alias on Fleet 5.
+	// On Fleet 5 both name a software version, so differing values are refused
+	// rather than one being dropped; the same value is sent once.
 	client, reqs, _ := recordingServer(t, "5.0.0", `{"hosts":[]}`)
-	if _, err := client.ListHosts(context.Background(), ListHostsOptions{SoftwareID: 5, SoftwareVersionID: 6}); err != nil {
+	if _, err := client.ListHosts(context.Background(), ListHostsOptions{SoftwareID: 5, SoftwareVersionID: 6}); err == nil {
+		t.Error("differing software_id and software_version_id should be refused on Fleet 5")
+	}
+	if len(*reqs) != 0 {
+		t.Errorf("no request should be sent, got %+v", *reqs)
+	}
+	if _, err := client.ListHosts(context.Background(), ListHostsOptions{SoftwareID: 6, SoftwareVersionID: 6}); err != nil {
 		t.Fatal(err)
 	}
 	if got := (*reqs)[0].Query["software_version_id"]; len(got) != 1 || got[0] != "6" {
-		t.Errorf("want software_version_id=6 only, got %v", (*reqs)[0].Query)
+		t.Errorf("want software_version_id=6 once, got %v", (*reqs)[0].Query)
 	}
 
 	// Filters without a removed name need no version lookup.
@@ -299,16 +319,15 @@ func TestCreateConfigProfile_deprecatedLabels(t *testing.T) {
 		}
 	}
 
-	// An explicit labels_include_all wins on Fleet 5.
-	client, reqs, _ := recordingServer(t, "5.0.0", `{"profile_uuid":"u"}`)
-	_, err := client.CreateConfigProfile(context.Background(), &CreateConfigProfileRequest{
-		Filename: "p.mobileconfig", Profile: []byte("x"), Labels: []string{"a"}, LabelsIncludeAll: []string{"c"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := (*reqs)[0].Form["labels_include_all"]; len(got) != 1 || got[0] != "c" {
-		t.Errorf("want labels_include_all=[c], got %v", (*reqs)[0].Form)
+	// Labels and LabelsIncludeAll are the same setting, so both is refused.
+	for _, version := range []string{"4.95.0", "5.0.0"} {
+		client, reqs, _ := recordingServer(t, version, `{"profile_uuid":"u"}`)
+		_, err := client.CreateConfigProfile(context.Background(), &CreateConfigProfileRequest{
+			Filename: "p.mobileconfig", Profile: []byte("x"), Labels: []string{"a"}, LabelsIncludeAll: []string{"c"},
+		})
+		if err == nil || len(*reqs) != 0 {
+			t.Errorf("%s: want an error and no request, got %v and %d requests", version, err, len(*reqs))
+		}
 	}
 }
 

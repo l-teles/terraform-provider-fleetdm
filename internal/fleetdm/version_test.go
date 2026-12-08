@@ -97,7 +97,12 @@ func TestClient_ServerVersion_retriesTransientFailures(t *testing.T) {
 	if _, err := client.ServerVersion(ctx); err == nil {
 		t.Fatal("expected an error on 500")
 	}
+	// Within versionRetryAfter the failure is reused, not looked up again.
 	status = http.StatusOK
+	if _, err := client.ServerVersion(ctx); err == nil || calls != 1 {
+		t.Fatalf("a recent failure should be reused (err %v, calls %d)", err, calls)
+	}
+	client.versionRetryAfter = 0
 	for range 3 {
 		v, err := client.ServerVersion(ctx)
 		if err != nil || v != "5.0.0" {
@@ -275,6 +280,7 @@ func TestClient_isFleet5_unknownClearsOnSuccess(t *testing.T) {
 	if client.isFleet5(context.Background()) || !client.versionUnknown.Load() {
 		t.Fatal("a failed lookup should assume Fleet 4 and record it")
 	}
+	client.versionRetryAfter = 0
 	status = http.StatusOK
 	if !client.isFleet5(context.Background()) {
 		t.Fatal("isFleet5 = false after the lookup succeeded")

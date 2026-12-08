@@ -44,6 +44,12 @@ func listPoliciesBlockingTitleDelete(ctx context.Context, client *fleetdm.Client
 // append to the caller's response. Caller checks the return value and
 // short-circuits before calling DeleteSoftwarePackage.
 func detachPoliciesBeforeTitleDelete(ctx context.Context, client *fleetdm.Client, titleID int, teamID *int) diag.Diagnostics {
+	// Software has no global scope: a nil team is Unassigned, whose policies
+	// are fleet 0's, not the global ones.
+	if teamID == nil {
+		unassigned := 0
+		teamID = &unassigned
+	}
 	install, patch, err := listPoliciesBlockingTitleDelete(ctx, client, titleID, teamID)
 	if err != nil {
 		var diags diag.Diagnostics

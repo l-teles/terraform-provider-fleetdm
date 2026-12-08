@@ -53,7 +53,7 @@ output "total_passing" {
 ### Optional
 
 - `platform` (String) Filter policies by the platform they target. One of `darwin`, `windows`, `linux` or `chrome`. If not specified, policies for all platforms are returned. _Requires Fleet 4.90+._
-- `team_id` (Number) Filter policies by team ID. If not specified, global policies are returned.
+- `team_id` (Number) Filter policies by team ID. `0` returns the Unassigned ("No team") policies. If not specified, global policies are returned.
 
 ### Read-Only
 

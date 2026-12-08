@@ -232,8 +232,8 @@ type UpdatePolicyResponse struct {
 
 // ListPoliciesOptions filters the policy list endpoints.
 type ListPoliciesOptions struct {
-	// TeamID selects the scope: nil (or a pointer to zero) lists global
-	// policies, a positive value lists the named fleet's policies.
+	// TeamID selects the scope: nil lists global policies, 0 the Unassigned
+	// ("No team") policies and a positive value the named fleet's.
 	TeamID *int
 	// Platform restricts the results to policies targeting a single
 	// platform. Fleet validates the value against darwin, windows, linux
@@ -312,23 +312,22 @@ func (c *Client) DeleteTeamPolicies(ctx context.Context, teamID int, ids []int) 
 	return c.deletePolicies(ctx, &teamID, ids)
 }
 
-// isTeamScoped returns true if teamID is non-nil and positive.
+// isTeamScoped reports whether teamID names a fleet: 0 is "Unassigned"
+// (Fleet 4's "No team"), and nil is global ("All fleets").
 func isTeamScoped(teamID *int) bool {
-	return teamID != nil && *teamID > 0
-}
-
-// hasFleet5Scope reports whether a Fleet 5 policy request names a scope:
-// fleet_id 0 is "Unassigned", and leaving it out means "All fleets".
-func hasFleet5Scope(teamID *int) bool {
 	return teamID != nil && *teamID >= 0
 }
 
 // policyScopeName names a policy scope in error messages.
 func policyScopeName(teamID *int) string {
-	if isTeamScoped(teamID) {
+	switch {
+	case !isTeamScoped(teamID):
+		return "global"
+	case *teamID == 0:
+		return "Unassigned"
+	default:
 		return fmt.Sprintf("fleet %d", *teamID)
 	}
-	return "global"
 }
 
 // policiesPath returns the policy collection path for a scope. Fleet 5
@@ -449,7 +448,7 @@ func (c *Client) ListPolicies(ctx context.Context, opts ListPoliciesOptions) ([]
 		return nil, fmt.Errorf("failed to list %s: %w", scope, err)
 	}
 	params := opts.queryParams()
-	if five && hasFleet5Scope(opts.TeamID) {
+	if five && isTeamScoped(opts.TeamID) {
 		if params == nil {
 			params = map[string]string{}
 		}

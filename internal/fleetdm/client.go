@@ -58,6 +58,11 @@ type Client struct {
 	cachedVersion string
 	// versionErr is a lookup refusal, kept so later calls don't repeat it.
 	versionErr error
+	// retryErr is the last transient lookup failure, reused until
+	// versionRetryAfter has passed so waiting requests don't each repeat it.
+	retryErr          error
+	retryErrAt        time.Time
+	versionRetryAfter time.Duration
 	// versionUnknown records that the last version check assumed Fleet 4. It
 	// isn't guarded by versionMu: the error path of the lookup itself reads it.
 	versionUnknown atomic.Bool
@@ -151,6 +156,7 @@ func NewClient(config ClientConfig) (*Client, error) {
 
 		serverVersionOverride: serverVersion,
 		cachedVersion:         config.pinVersion,
+		versionRetryAfter:     30 * time.Second,
 	}, nil
 }
 

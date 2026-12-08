@@ -281,7 +281,7 @@ func TestAccSoftwareFleetMaintainedAppResource_basic(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 		case r.URL.Path == "/api/v1/fleet/version":
 			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			// Delete handler enumerates policies to detach install_software /
 			// patch_software automation before issuing the DELETE.
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
@@ -364,7 +364,7 @@ func TestAccSoftwareFleetMaintainedAppResource_omittedScriptsStayWithFleet(t *te
 			w.WriteHeader(http.StatusNoContent)
 		case r.URL.Path == "/api/v1/fleet/version":
 			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
 		default:
 			http.NotFound(w, r)

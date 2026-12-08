@@ -68,7 +68,7 @@ func TestAccSoftwarePackageResource_basic(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 		case r.URL.Path == "/api/v1/fleet/version":
 			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			// Delete handler enumerates policies to detach install_software /
 			// patch_software automation before issuing the DELETE.
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
@@ -127,7 +127,7 @@ func TestAccSoftwarePackageResource_vpp(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 		case r.URL.Path == "/api/v1/fleet/version":
 			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			// Delete handler enumerates policies to detach install_software /
 			// patch_software automation before issuing the DELETE.
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
@@ -187,7 +187,7 @@ func TestAccSoftwarePackageResource_fleet_maintained(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 		case r.URL.Path == "/api/v1/fleet/version":
 			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			// Delete handler enumerates policies to detach install_software /
 			// patch_software automation before issuing the DELETE.
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
@@ -364,7 +364,7 @@ func fleetSoftwareHandler(t *testing.T, state *fleetSWMockState) http.HandlerFun
 		switch {
 		case r.URL.Path == "/api/v1/fleet/version":
 			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet,
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet,
 			strings.HasPrefix(r.URL.Path, "/api/v1/fleet/fleets/") && strings.HasSuffix(r.URL.Path, "/policies") && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
 		case r.URL.Path == "/api/v1/fleet/software/package" && r.Method == "POST":
@@ -992,7 +992,7 @@ func TestAccSoftwarePackageResource_replaceWithAttachedPolicy(t *testing.T) {
 	initialTitleRef := 60
 	ps := &fleetPolicyMockState{installSoftwareTitleID: &initialTitleRef}
 
-	handler := installSoftwarePolicyHandler(t, ps, fleet, "/api/v1/fleet/global/policies", "/api/v1/fleet/global/policies/1")
+	handler := installSoftwarePolicyHandler(t, ps, fleet, "/api/v1/fleet/fleets/0/policies", "/api/v1/fleet/fleets/0/policies/1")
 	fleetServer := httptest.NewServer(handler)
 	defer fleetServer.Close()
 
@@ -1192,7 +1192,7 @@ func TestAccSoftwarePackageResource_metadataOnlyUpdateUsesMultipart(t *testing.T
 		switch {
 		case r.URL.Path == "/api/v1/fleet/version":
 			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
 		case r.URL.Path == "/api/v1/fleet/software/package" && r.Method == http.MethodPost:
 			// On create the upload itself carries the initial metadata; the
@@ -1553,7 +1553,7 @@ func newFakeFleetForLabels(t *testing.T) *fakeFleetForLabels {
 		switch {
 		case r.URL.Path == "/api/v1/fleet/version":
 			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
 		case r.URL.Path == "/api/v1/fleet/software/package" && r.Method == http.MethodPost:
 			if err := r.ParseMultipartForm(1 << 20); err != nil {
@@ -1822,7 +1822,7 @@ func newFakeFleetForTypeRouting(t *testing.T, titleID int, source string) *fakeF
 		switch {
 		case r.URL.Path == "/api/v1/fleet/version":
 			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
 
 		case r.URL.Path == "/api/v1/fleet/software/package" && r.Method == http.MethodPost:

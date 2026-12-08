@@ -188,10 +188,7 @@ func (p *FleetDMProvider) Configure(ctx context.Context, req provider.ConfigureR
 		timeout = config.Timeout.ValueInt64()
 	}
 
-	serverVersion := os.Getenv("FLEETDM_SERVER_VERSION")
-	if !config.ServerVersion.IsNull() {
-		serverVersion = config.ServerVersion.ValueString()
-	}
+	serverVersion := resolveServerVersion(config.ServerVersion, os.Getenv("FLEETDM_SERVER_VERSION"))
 
 	// Create the FleetDM client
 	tflog.Debug(ctx, "Creating FleetDM client", map[string]interface{}{
@@ -302,4 +299,13 @@ func (p *FleetDMProvider) DataSources(ctx context.Context) []func() datasource.D
 		NewCertificatesDataSource,
 		NewRESTAPIEndpointsDataSource,
 	}
+}
+
+// resolveServerVersion picks the server_version fallback: the configured value
+// when it is known, otherwise the FLEETDM_SERVER_VERSION environment variable.
+func resolveServerVersion(configured types.String, env string) string {
+	if configured.IsNull() || configured.IsUnknown() {
+		return env
+	}
+	return configured.ValueString()
 }

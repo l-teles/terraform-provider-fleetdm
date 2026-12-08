@@ -243,6 +243,11 @@ func (c *Client) ListHosts(ctx context.Context, opts ListHostsOptions) ([]Host, 
 		five := c.isFleet5(ctx)
 		if five {
 			softwareIDKey, bootstrapKey = "software_version_id", "macos_bootstrap_package"
+			// Both name a software version there, so two values can't both apply.
+			if opts.SoftwareID > 0 && opts.SoftwareVersionID > 0 && opts.SoftwareID != opts.SoftwareVersionID {
+				return nil, fmt.Errorf("fleet 5 filters hosts by one software version: software_id %d and software_version_id %d differ",
+					opts.SoftwareID, opts.SoftwareVersionID)
+			}
 		}
 	}
 
@@ -276,7 +281,7 @@ func (c *Client) ListHosts(ctx context.Context, opts ListHostsOptions) ([]Host, 
 	if opts.SoftwareID > 0 {
 		params[softwareIDKey] = strconv.Itoa(opts.SoftwareID)
 	}
-	if opts.SoftwareVersionID > 0 { // wins over software_id on Fleet 5
+	if opts.SoftwareVersionID > 0 {
 		params["software_version_id"] = strconv.Itoa(opts.SoftwareVersionID)
 	}
 	if opts.SoftwareTitleID > 0 {

@@ -459,15 +459,10 @@ func TestClient_UpdateQuery(t *testing.T) {
 
 func TestClient_DeleteQuery(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/fleet/reports/delete" {
-			t.Errorf("expected POST /api/v1/fleet/reports/delete, got: %s %s", r.Method, r.URL.Path)
+		if r.Method != http.MethodDelete || r.URL.Path != "/api/v1/fleet/reports/id/3" {
+			t.Errorf("expected DELETE /api/v1/fleet/reports/id/3, got: %s %s", r.Method, r.URL.Path)
 		}
-		body, _ := io.ReadAll(r.Body)
-		if string(body) != `{"ids":[3]}` {
-			t.Errorf("expected body {\"ids\":[3]}, got: %s", body)
-		}
-
-		_, _ = w.Write([]byte(`{"deleted":1}`))
+		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
 
