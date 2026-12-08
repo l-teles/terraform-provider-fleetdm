@@ -175,17 +175,20 @@ func TestFleetKey_unknownVersionFailsTeamRequests(t *testing.T) {
 	}
 }
 
-func TestDeleteQuery_pathPerVersion(t *testing.T) {
-	for version, want := range map[string]string{
-		"4.95.0": "/api/v1/fleet/reports/id/7",
-		"5.0.0":  "/api/v1/fleet/reports/7",
-	} {
-		client, reqs, _ := recordingServer(t, version, `{}`)
+// Report delete is the same request on every version, and needs no version
+// lookup: a wrong version must not turn a delete by ID into a delete by name.
+func TestDeleteQuery_sameRequestOnEveryVersion(t *testing.T) {
+	for _, version := range []string{"4.95.0", "5.0.0", ""} {
+		client, reqs, versionCalls := recordingServer(t, version, `{"deleted":1}`)
 		if err := client.DeleteQuery(context.Background(), 7); err != nil {
-			t.Fatalf("%s: DeleteQuery: %v", version, err)
+			t.Fatalf("%q: DeleteQuery: %v", version, err)
 		}
-		if r := (*reqs)[0]; r.Method != http.MethodDelete || r.Path != want {
-			t.Errorf("%s: want DELETE %s, got %s %s", version, want, r.Method, r.Path)
+		r := (*reqs)[0]
+		if r.Method != http.MethodPost || r.Path != "/api/v1/fleet/reports/delete" || string(r.JSON["ids"]) != "[7]" {
+			t.Errorf("%q: want POST /reports/delete {ids:[7]}, got %s %s %v", version, r.Method, r.Path, r.JSON)
+		}
+		if *versionCalls != 0 {
+			t.Errorf("%q: report delete looked up the version %d times", version, *versionCalls)
 		}
 	}
 }
