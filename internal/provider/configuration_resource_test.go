@@ -490,6 +490,8 @@ type appConfigMock struct {
 	dropMCP        bool
 	config         map[string]map[string]any
 	serverSettings []string
+	// version is the Fleet version the mock reports; empty means 4.95.0.
+	version string
 }
 
 func newAppConfigMock(dropMCP bool) *appConfigMock {
@@ -505,6 +507,9 @@ func newAppConfigMock(dropMCP bool) *appConfigMock {
 
 func (m *appConfigMock) handler(t *testing.T) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if serveFleetVersion(w, r, m.version) {
+			return
+		}
 		if r.URL.Path != "/api/v1/fleet/config" {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			http.NotFound(w, r)

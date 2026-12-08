@@ -598,7 +598,7 @@ type UpdateSetupExperienceRequest struct {
 func (c *Client) GetSetupExperience(ctx context.Context, teamID int) (*SetupExperience, error) {
 	if teamID == 0 {
 		var response setupExperienceMDMHolder
-		if err := c.Get(ctx, "/config", nil, &response); err != nil {
+		if err := c.getCompat(ctx, "/config", nil, &response); err != nil {
 			return nil, fmt.Errorf("failed to get setup experience for no team: %w", err)
 		}
 		settings := response.settings()
@@ -609,7 +609,7 @@ func (c *Client) GetSetupExperience(ctx context.Context, teamID int) (*SetupExpe
 	}
 
 	var response getTeamSetupExperienceResponse
-	if err := c.Get(ctx, fmt.Sprintf("/fleets/%d", teamID), nil, &response); err != nil {
+	if err := c.getCompat(ctx, fmt.Sprintf("/fleets/%d", teamID), nil, &response); err != nil {
 		return nil, fmt.Errorf("failed to get setup experience for team %d: %w", teamID, err)
 	}
 	settings := response.settings()
@@ -621,5 +621,5 @@ func (c *Client) GetSetupExperience(ctx context.Context, teamID int) (*SetupExpe
 
 // UpdateSetupExperience updates setup experience settings for a team.
 func (c *Client) UpdateSetupExperience(ctx context.Context, req *UpdateSetupExperienceRequest) error {
-	return c.Patch(ctx, "/setup_experience", req, nil)
+	return c.patchCompat(ctx, "/setup_experience", req, nil)
 }
