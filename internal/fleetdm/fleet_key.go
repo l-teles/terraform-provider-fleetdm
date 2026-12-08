@@ -26,6 +26,8 @@ var (
 		"team": "fleet", "team_name": "fleet_name",
 	}
 	teamFormFields = map[string]string{"team_id": "fleet_id"}
+	// teamOrderKeys are sort keys Fleet 5 renamed, sent as order_key values.
+	teamOrderKeys = map[string]string{"team_id": "fleet_id", "team_name": "fleet_name"}
 )
 
 // hasAnyKey reports whether m has any key of renames.
@@ -53,21 +55,25 @@ func renameKeys[V any](m map[string]V, renames map[string]string) {
 	}
 }
 
-// fleetEndpoint renames team query parameters in endpoint.
+// fleetEndpoint renames team query parameters, and team sort keys in
+// order_key, in endpoint.
 func (c *Client) fleetEndpoint(ctx context.Context, endpoint string) (string, error) {
 	path, rawQuery, ok := strings.Cut(endpoint, "?")
 	if !ok {
 		return endpoint, nil
 	}
 	query, err := url.ParseQuery(rawQuery)
-	if err != nil || !hasAnyKey(query, teamQueryParams) {
+	_, teamOrderKey := teamOrderKeys[query.Get("order_key")]
+	if err != nil || (!hasAnyKey(query, teamQueryParams) && !teamOrderKey) {
 		return endpoint, nil
 	}
-	five, err := c.isFleet5(ctx)
-	if err != nil || !five {
-		return endpoint, err
+	if !c.isFleet5(ctx) {
+		return endpoint, nil
 	}
 	renameKeys(query, teamQueryParams)
+	if teamOrderKey {
+		query.Set("order_key", teamOrderKeys[query.Get("order_key")])
+	}
 	return path + "?" + query.Encode(), nil
 }
 
@@ -82,10 +88,7 @@ func (c *Client) fleetJSONBody(ctx context.Context, body any) (any, error) {
 	if json.Unmarshal(raw, &m) != nil || !hasAnyKey(m, teamJSONKeys) {
 		return body, nil
 	}
-	five, err := c.isFleet5(ctx)
-	if err != nil {
-		return nil, err
-	}
+	five := c.isFleet5(ctx)
 	if !five {
 		return body, nil
 	}
@@ -99,10 +102,7 @@ func (c *Client) fleetFormFields(ctx context.Context, fields map[string][]string
 	if !hasAnyKey(fields, teamFormFields) {
 		return fields, nil
 	}
-	five, err := c.isFleet5(ctx)
-	if err != nil {
-		return nil, err
-	}
+	five := c.isFleet5(ctx)
 	if !five {
 		return fields, nil
 	}

@@ -1,8 +1,11 @@
 package fleetdm
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 )
@@ -29,7 +32,8 @@ func (c *Client) GetVersion(ctx context.Context) (*VersionInfo, error) {
 
 // ServerVersion returns the Fleet version the client targets: the configured
 // override when set, otherwise the server's reported version. A successful
-// lookup is cached for the client's lifetime; a failed one is retried.
+// lookup is cached for the client's lifetime, and so is a refusal (401, 403 or
+// 404), which won't change mid-run; other failures are retried.
 func (c *Client) ServerVersion(ctx context.Context) (string, error) {
 	if c.serverVersionOverride != "" {
 		return c.serverVersionOverride, nil
@@ -39,8 +43,16 @@ func (c *Client) ServerVersion(ctx context.Context) (string, error) {
 	if c.cachedVersion != "" {
 		return c.cachedVersion, nil
 	}
+	if c.versionErr != nil {
+		return "", c.versionErr
+	}
 	v, err := c.GetVersion(ctx)
 	if err != nil {
+		var apiErr *APIError
+		if errors.As(err, &apiErr) && (apiErr.StatusCode == http.StatusUnauthorized ||
+			apiErr.StatusCode == http.StatusForbidden || apiErr.StatusCode == http.StatusNotFound) {
+			c.versionErr = err
+		}
 		return "", err
 	}
 	c.cachedVersion = v.Version
@@ -59,33 +71,48 @@ func ParseMajorMinor(version string) (major, minor int64, ok bool) {
 	return major, minor, err1 == nil && err2 == nil
 }
 
-// isFleet5 reports whether the server runs Fleet 5 or later. Fleet 5 rejects
-// many Fleet 4 request keys and paths, and Fleet 4 doesn't know their
-// replacements, so an unknown version is an error rather than a guess.
-func (c *Client) isFleet5(ctx context.Context) (bool, error) {
+// isFleet5 reports whether the server runs Fleet 5 or later. When the version
+// can't be read or parsed, it assumes Fleet 4: that keeps Fleet 4 servers
+// working as before, and on Fleet 5 the Fleet 4 requests fail with a 410 or
+// 422 that names the change, which upgradeHint points at server_version.
+func (c *Client) isFleet5(ctx context.Context) bool {
 	v, err := c.ServerVersion(ctx)
-	if err != nil {
-		return false, fmt.Errorf("could not determine the Fleet server version, which decides the API "+
-			"shape to use (an API-only user needs the \"Get Fleet version\" endpoint allowed; or set the "+
-			"provider's server_version): %w", err)
+	if err == nil {
+		if major, _, ok := ParseMajorMinor(v); ok && major >= 1 {
+			return major >= 5
+		}
 	}
-	major, _, ok := ParseMajorMinor(v)
-	if !ok || major < 1 {
-		return false, fmt.Errorf("the Fleet server reported version %q, which doesn't say whether it is "+
-			"Fleet 4 or Fleet 5; set the provider's server_version", v)
-	}
-	return major >= 5, nil
+	c.versionMu.Lock()
+	c.versionUnknown = true
+	c.versionMu.Unlock()
+	return false
 }
 
 // fleetIDKey returns the name Fleet expects for a fleet ID parameter: Fleet 5
 // rejects "team_id", and Fleet 4 requests keep the name they always used.
-func (c *Client) fleetIDKey(ctx context.Context) (string, error) {
-	five, err := c.isFleet5(ctx)
-	if err != nil {
-		return "", err
+func (c *Client) fleetIDKey(ctx context.Context) string {
+	if c.isFleet5(ctx) {
+		return "fleet_id"
 	}
-	if five {
-		return "fleet_id", nil
+	return "team_id"
+}
+
+// fleet5UpgradeMarker is part of the link in Fleet 5's errors for a removed
+// Fleet 4 key or path.
+const fleet5UpgradeMarker = "fleet-5-upgrade"
+
+// upgradeHint explains a Fleet 5 rejection of a Fleet 4 request that was sent
+// because the server version couldn't be read.
+func (c *Client) upgradeHint(e *APIError, body []byte) {
+	if e.StatusCode != http.StatusGone && e.StatusCode != http.StatusUnprocessableEntity {
+		return
 	}
-	return "team_id", nil
+	c.versionMu.Lock()
+	unknown := c.versionUnknown
+	c.versionMu.Unlock()
+	if unknown && bytes.Contains(body, []byte(fleet5UpgradeMarker)) {
+		e.Hint = "The provider couldn't read the Fleet server version and sent a Fleet 4 request. " +
+			"If this server runs Fleet 5, allow the \"Get Fleet version\" endpoint for this API user " +
+			"or set the provider's server_version."
+	}
 }

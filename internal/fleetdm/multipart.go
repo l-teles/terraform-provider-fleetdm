@@ -138,7 +138,7 @@ func (c *Client) sendMultipart(ctx context.Context, method, endpoint string, bod
 	}
 
 	if resp.StatusCode >= 400 {
-		return nil, newAPIError(resp.StatusCode, respBody)
+		return nil, c.apiError(resp.StatusCode, respBody)
 	}
 
 	return respBody, nil

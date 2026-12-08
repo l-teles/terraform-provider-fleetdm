@@ -269,10 +269,7 @@ func (c *Client) CreateConfigProfile(ctx context.Context, req *CreateConfigProfi
 	}
 	if len(req.Labels) > 0 {
 		// Fleet 5 removed the deprecated "labels" field for labels_include_all.
-		five, err := c.isFleet5(ctx)
-		if err != nil {
-			return nil, err
-		}
+		five := c.isFleet5(ctx)
 		if !five {
 			fields["labels"] = req.Labels
 		} else if len(req.LabelsIncludeAll) == 0 {

@@ -328,10 +328,7 @@ func policyScopeName(teamID *int) string {
 // policiesPath returns the policy collection path for a scope. Fleet 5
 // replaced the per-scope paths with /policies, where the scope is fleet_id.
 func (c *Client) policiesPath(ctx context.Context, teamID *int) (string, bool, error) {
-	five, err := c.isFleet5(ctx)
-	if err != nil {
-		return "", false, err
-	}
+	five := c.isFleet5(ctx)
 	switch {
 	case five:
 		return "/policies", true, nil

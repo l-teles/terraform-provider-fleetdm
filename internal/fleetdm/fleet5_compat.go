@@ -342,10 +342,7 @@ func (c *Client) sendCompat(ctx context.Context, method, endpoint string, body, 
 	if err != nil {
 		return fmt.Errorf("failed to marshal request body: %w", err)
 	}
-	five, err := c.isFleet5(ctx)
-	if err != nil {
-		return err
-	}
+	five := c.isFleet5(ctx)
 	if five {
 		if payload, err = toFleet5Request(payload); err != nil {
 			return err
@@ -392,10 +389,7 @@ func (c *Client) fleetQueryParams(ctx context.Context, params map[string]string,
 	if teamID == nil {
 		return params, nil
 	}
-	key, err := c.fleetIDKey(ctx)
-	if err != nil {
-		return nil, err
-	}
+	key := c.fleetIDKey(ctx)
 	params[key] = fmt.Sprint(*teamID)
 	return params, nil
 }

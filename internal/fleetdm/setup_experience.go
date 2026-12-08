@@ -81,10 +81,7 @@ func (c *Client) putSetupExperienceSoftware(ctx context.Context, teamID *int, pl
 	// would invite SAST findings for "string-built URL with user input".
 	q := url.Values{}
 	if teamID != nil {
-		key, err := c.fleetIDKey(ctx)
-		if err != nil {
-			return fmt.Errorf("failed to put setup-experience software: %w", err)
-		}
+		key := c.fleetIDKey(ctx)
 		q.Set(key, strconv.Itoa(*teamID))
 	}
 	if platform != "" {

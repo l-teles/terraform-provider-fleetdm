@@ -88,13 +88,13 @@ func versionServer(t *testing.T, status *int, version string, calls *int) *Clien
 	return client
 }
 
-func TestClient_ServerVersion_cachesSuccessOnly(t *testing.T) {
-	status, calls := http.StatusForbidden, 0
+func TestClient_ServerVersion_retriesTransientFailures(t *testing.T) {
+	status, calls := http.StatusInternalServerError, 0
 	client := versionServer(t, &status, "5.0.0", &calls)
 	ctx := context.Background()
 
 	if _, err := client.ServerVersion(ctx); err == nil {
-		t.Fatal("expected an error on 403")
+		t.Fatal("expected an error on 500")
 	}
 	status = http.StatusOK
 	for range 3 {
@@ -104,7 +104,22 @@ func TestClient_ServerVersion_cachesSuccessOnly(t *testing.T) {
 		}
 	}
 	if calls != 2 {
-		t.Errorf("expected the failed lookup to be retried and the success cached (2 calls), got %d", calls)
+		t.Errorf("expected the 500 to be retried and the success cached (2 calls), got %d", calls)
+	}
+}
+
+func TestClient_ServerVersion_cachesRefusals(t *testing.T) {
+	for _, code := range []int{http.StatusUnauthorized, http.StatusForbidden, http.StatusNotFound} {
+		status, calls := code, 0
+		client := versionServer(t, &status, "5.0.0", &calls)
+		for range 3 {
+			if _, err := client.ServerVersion(context.Background()); err == nil {
+				t.Fatalf("%d: expected an error", code)
+			}
+		}
+		if calls != 1 {
+			t.Errorf("%d: a refusal should be looked up once, got %d calls", code, calls)
+		}
 	}
 }
 
@@ -113,9 +128,8 @@ func TestClient_ServerVersion_overrideSkipsLookup(t *testing.T) {
 	client := versionServer(t, &status, "5.0.0", &calls)
 	client.serverVersionOverride = "4.95.0"
 
-	five, err := client.isFleet5(context.Background())
-	if err != nil || five {
-		t.Fatalf("isFleet5 = %v, %v; want false from the override", five, err)
+	if client.isFleet5(context.Background()) {
+		t.Fatal("isFleet5 = true; want false from the override")
 	}
 	if calls != 0 {
 		t.Errorf("override should skip the lookup, got %d calls", calls)
@@ -124,38 +138,67 @@ func TestClient_ServerVersion_overrideSkipsLookup(t *testing.T) {
 
 func TestClient_isFleet5(t *testing.T) {
 	cases := []struct {
-		version string
-		want    bool
-		wantErr bool
+		version     string
+		want        bool
+		wantUnknown bool
 	}{
 		{"4.95.0", false, false},
 		{"5.0.0", true, false},
 		{"v5.1.0-rc1", true, false},
 		{"6.0.0", true, false},
-		{"0.0.0", false, true}, // dev build: not known
+		{"0.0.0", false, true}, // dev build: assumed Fleet 4
 		{"dev", false, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.version, func(t *testing.T) {
 			status, calls := http.StatusOK, 0
 			client := versionServer(t, &status, tc.version, &calls)
-			got, err := client.isFleet5(context.Background())
-			if (err != nil) != tc.wantErr {
-				t.Fatalf("isFleet5 error = %v, wantErr %v", err, tc.wantErr)
-			}
-			if got != tc.want {
+			if got := client.isFleet5(context.Background()); got != tc.want {
 				t.Errorf("isFleet5 = %v, want %v", got, tc.want)
+			}
+			if client.versionUnknown != tc.wantUnknown {
+				t.Errorf("versionUnknown = %v, want %v", client.versionUnknown, tc.wantUnknown)
 			}
 		})
 	}
 }
 
-func TestClient_isFleet5_unreadableVersionIsAnError(t *testing.T) {
+// An unreadable version keeps the Fleet 4 behaviour, so a token that can't
+// read /version works against Fleet 4 as it did before Fleet 5 support.
+func TestClient_isFleet5_unreadableVersionAssumesFleet4(t *testing.T) {
 	status, calls := http.StatusForbidden, 0
 	client := versionServer(t, &status, "", &calls)
-	_, err := client.isFleet5(context.Background())
-	if err == nil || !strings.Contains(err.Error(), "server_version") {
-		t.Fatalf("expected an error pointing at server_version, got %v", err)
+	if client.isFleet5(context.Background()) {
+		t.Fatal("isFleet5 = true for an unreadable version; want false")
+	}
+	if !client.versionUnknown {
+		t.Error("versionUnknown should record the assumption")
+	}
+}
+
+func TestClient_upgradeHint(t *testing.T) {
+	body := []byte(`{"message":"Gone","errors":[{"name":"base","reason":"see https://fleetdm.com/learn-more-about/fleet-5-upgrade"}]}`)
+	cases := []struct {
+		name     string
+		unknown  bool
+		status   int
+		body     []byte
+		wantHint bool
+	}{
+		{"unknown version, Fleet 5 rejection", true, http.StatusGone, body, true},
+		{"unknown version, 422", true, http.StatusUnprocessableEntity, body, true},
+		{"known version", false, http.StatusGone, body, false},
+		{"unrelated 422", true, http.StatusUnprocessableEntity, []byte(`{"message":"Validation Failed"}`), false},
+		{"other status", true, http.StatusBadRequest, body, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := &Client{versionUnknown: tc.unknown}
+			e := client.apiError(tc.status, tc.body)
+			if got := strings.Contains(e.Error(), "server_version"); got != tc.wantHint {
+				t.Errorf("hint present = %v, want %v: %s", got, tc.wantHint, e.Error())
+			}
+		})
 	}
 }
 
@@ -165,9 +208,8 @@ func TestClient_fleetIDKey(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewClient: %v", err)
 		}
-		got, err := client.fleetIDKey(context.Background())
-		if err != nil || got != want {
-			t.Errorf("%s: fleetIDKey = %q, %v; want %q", version, got, err, want)
+		if got := client.fleetIDKey(context.Background()); got != want {
+			t.Errorf("%s: fleetIDKey = %q; want %q", version, got, want)
 		}
 	}
 }

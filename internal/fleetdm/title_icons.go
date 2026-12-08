@@ -146,7 +146,7 @@ func (c *Client) GetTitleIcon(ctx context.Context, titleID, fleetID int) ([]byte
 	}
 
 	if resp.StatusCode >= 400 {
-		return nil, newAPIError(resp.StatusCode, body)
+		return nil, c.apiError(resp.StatusCode, body)
 	}
 
 	if len(body) > MaxTitleIconSize {
@@ -222,7 +222,7 @@ func (c *Client) titleIconStored(ctx context.Context, titleID, fleetID int) (boo
 		resp.StatusCode >= 300 && resp.StatusCode < 400:
 		return false, nil
 	case resp.StatusCode >= 400:
-		return false, newAPIError(resp.StatusCode, body)
+		return false, c.apiError(resp.StatusCode, body)
 	default:
 		return len(body) > 0, nil
 	}

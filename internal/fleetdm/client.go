@@ -54,6 +54,10 @@ type Client struct {
 	// versionMu guards cachedVersion, the server version once looked up.
 	versionMu     sync.Mutex
 	cachedVersion string
+	// versionErr is a lookup refusal, kept so later calls don't repeat it.
+	versionErr error
+	// versionUnknown records that a request assumed Fleet 4 without knowing.
+	versionUnknown bool
 }
 
 // ClientConfig holds configuration options for creating a new Client.
@@ -147,6 +151,8 @@ type APIError struct {
 	StatusCode int
 	Message    string
 	Errors     []ErrorDetail `json:"errors,omitempty"`
+	// Hint, when set, is appended to the error to suggest a fix.
+	Hint string `json:"-"`
 }
 
 // ErrorDetail represents a detailed error from the FleetDM API.
@@ -156,6 +162,14 @@ type ErrorDetail struct {
 }
 
 func (e *APIError) Error() string {
+	msg := e.message()
+	if e.Hint != "" {
+		msg += "\n\n" + e.Hint
+	}
+	return msg
+}
+
+func (e *APIError) message() string {
 	if len(e.Errors) > 0 {
 		var errMsgs []string
 		for _, err := range e.Errors {
@@ -164,6 +178,13 @@ func (e *APIError) Error() string {
 		return fmt.Sprintf("FleetDM API error (status %d): %s - %s", e.StatusCode, e.Message, strings.Join(errMsgs, "; "))
 	}
 	return fmt.Sprintf("FleetDM API error (status %d): %s", e.StatusCode, e.Message)
+}
+
+// apiError is newAPIError plus the client's hint for a Fleet 5 rejection.
+func (c *Client) apiError(statusCode int, respBody []byte) *APIError {
+	e := newAPIError(statusCode, respBody)
+	c.upgradeHint(e, respBody)
+	return e
 }
 
 // newAPIError builds an *APIError from a >=400 response, preferring Fleet's
@@ -271,7 +292,7 @@ func (c *Client) doRequest(ctx context.Context, method, endpoint string, body in
 	}
 
 	if resp.StatusCode >= 400 {
-		return newAPIError(resp.StatusCode, respBody)
+		return c.apiError(resp.StatusCode, respBody)
 	}
 
 	if result != nil && len(respBody) > 0 {
