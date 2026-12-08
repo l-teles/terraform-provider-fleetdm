@@ -123,16 +123,40 @@ func TestClient_ServerVersion_cachesRefusals(t *testing.T) {
 	}
 }
 
-func TestClient_ServerVersion_overrideSkipsLookup(t *testing.T) {
+// The server's version wins over the override, so a wrong override can't
+// send Fleet 5 requests to a Fleet 4 server (or the reverse).
+func TestClient_ServerVersion_serverWinsOverOverride(t *testing.T) {
 	status, calls := http.StatusOK, 0
-	client := versionServer(t, &status, "5.0.0", &calls)
-	client.serverVersionOverride = "4.95.0"
-
+	client := versionServer(t, &status, "4.95.0", &calls)
+	client.serverVersionOverride = "5.0.0"
 	if client.isFleet5(context.Background()) {
-		t.Fatal("isFleet5 = true; want false from the override")
+		t.Fatal("isFleet5 = true; the server reports 4.95.0")
 	}
-	if calls != 0 {
-		t.Errorf("override should skip the lookup, got %d calls", calls)
+}
+
+func TestClient_ServerVersion_overrideIsFallback(t *testing.T) {
+	for _, code := range []int{http.StatusForbidden, http.StatusInternalServerError} {
+		status, calls := code, 0
+		client := versionServer(t, &status, "", &calls)
+		client.serverVersionOverride = "5.0.0"
+		if !client.isFleet5(context.Background()) {
+			t.Errorf("%d: isFleet5 = false; want the 5.0.0 override", code)
+		}
+		if client.versionUnknown {
+			t.Errorf("%d: the override makes the version known", code)
+		}
+	}
+	// A reported version that says nothing about the major is unusable too.
+	status, calls := http.StatusOK, 0
+	client := versionServer(t, &status, "0.0.0", &calls)
+	client.serverVersionOverride = "5.0.0"
+	for range 2 {
+		if !client.isFleet5(context.Background()) {
+			t.Error("isFleet5 = false for a dev build with a 5.0.0 override")
+		}
+	}
+	if calls != 1 {
+		t.Errorf("an unusable version should be looked up once, got %d calls", calls)
 	}
 }
 
@@ -204,7 +228,7 @@ func TestClient_upgradeHint(t *testing.T) {
 
 func TestClient_fleetIDKey(t *testing.T) {
 	for version, want := range map[string]string{"4.95.0": "team_id", "5.0.0": "fleet_id"} {
-		client, err := NewClient(ClientConfig{ServerAddress: "https://fleet.invalid", APIKey: "k", ServerVersion: version})
+		client, err := NewClient(ClientConfig{ServerAddress: "https://fleet.invalid", APIKey: "k", pinVersion: version})
 		if err != nil {
 			t.Fatalf("NewClient: %v", err)
 		}

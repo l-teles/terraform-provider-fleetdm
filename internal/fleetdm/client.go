@@ -49,7 +49,8 @@ type Client struct {
 	// the install_during_setup attribute.
 	setupExperienceMu sync.Map
 
-	// serverVersionOverride, when set, replaces the version lookup.
+	// serverVersionOverride stands in for the server's version when it
+	// can't be read.
 	serverVersionOverride string
 	// versionMu guards cachedVersion, the server version once looked up.
 	versionMu     sync.Mutex
@@ -74,9 +75,13 @@ type ClientConfig struct {
 	// Timeout is the timeout for HTTP requests in seconds. Defaults to 30.
 	Timeout int
 
-	// ServerVersion, when set (e.g. "4.95.0"), is used instead of asking the
-	// server, for tokens that can't read the version endpoint.
+	// ServerVersion (e.g. "4.95.0") is used when the server's version can't
+	// be read, such as for tokens denied the version endpoint.
 	ServerVersion string
+
+	// pinVersion fixes the server version without a lookup, for this
+	// package's tests.
+	pinVersion string
 }
 
 // NewClient creates a new FleetDM API client.
@@ -143,6 +148,7 @@ func NewClient(config ClientConfig) (*Client, error) {
 		UserAgent:  "terraform-provider-fleetdm",
 
 		serverVersionOverride: serverVersion,
+		cachedVersion:         config.pinVersion,
 	}, nil
 }
 

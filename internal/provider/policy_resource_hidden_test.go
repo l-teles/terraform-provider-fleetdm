@@ -46,6 +46,9 @@ func newFakeHiddenPolicyServer(t *testing.T, teamID *int64) *fakeHiddenPolicySer
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
+		if serveFleetVersion(w, r, "4.95.0") {
+			return
+		}
 		switch {
 		case r.URL.Path == base && r.Method == http.MethodPost:
 			f.apply(t, r)

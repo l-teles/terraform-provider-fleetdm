@@ -110,12 +110,14 @@ Similarly, the server address can be provided via:
 				Description: "The Fleet server version (e.g. '5.0.0'). Fleet 4 and Fleet 5 expect different API requests, " +
 					"so the provider reads the version from the server. When the API token can't read it, such as an " +
 					"API-only user whose allowed endpoints leave out \"Get Fleet version\", the provider assumes Fleet 4; " +
-					"set this for a Fleet 5 server in that case. " +
+					"set this for a Fleet 5 server in that case. It is used only when the version can't be read: " +
+					"the server's own version always wins. " +
 					"Can also be set via the FLEETDM_SERVER_VERSION environment variable.",
 				MarkdownDescription: "The Fleet server version (e.g. `5.0.0`). Fleet 4 and Fleet 5 expect different API requests, " +
 					"so the provider reads the version from the server. When the API token can't read it, such as an " +
 					"API-only user whose allowed endpoints leave out \"Get Fleet version\", the provider assumes Fleet 4; " +
-					"set this for a Fleet 5 server in that case. " +
+					"set this for a Fleet 5 server in that case. It is used only when the version can't be read: " +
+					"the server's own version always wins. " +
 					"Can also be set via the `FLEETDM_SERVER_VERSION` environment variable.",
 				Optional: true,
 			},

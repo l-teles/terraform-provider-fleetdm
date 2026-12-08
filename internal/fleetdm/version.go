@@ -30,33 +30,43 @@ func (c *Client) GetVersion(ctx context.Context) (*VersionInfo, error) {
 	return &version, nil
 }
 
-// ServerVersion returns the Fleet version the client targets: the configured
-// override when set, otherwise the server's reported version. A successful
-// lookup is cached for the client's lifetime, and so is a refusal (401, 403 or
-// 404), which won't change mid-run; other failures are retried.
+// ServerVersion returns the Fleet version the client targets. The server's
+// reported version wins, so a wrong override can't switch the API shape; the
+// override is used only when the server can't be asked or reports no usable
+// version. A usable version is cached for the client's lifetime, and so is a
+// refusal (401, 403 or 404) or an unusable version; other failures are retried.
 func (c *Client) ServerVersion(ctx context.Context) (string, error) {
-	if c.serverVersionOverride != "" {
-		return c.serverVersionOverride, nil
-	}
 	c.versionMu.Lock()
 	defer c.versionMu.Unlock()
+	if c.cachedVersion == "" && c.versionErr == nil {
+		v, err := c.GetVersion(ctx)
+		switch {
+		case err == nil:
+			if major, _, ok := ParseMajorMinor(v.Version); ok && major >= 1 {
+				c.cachedVersion = v.Version
+			} else {
+				c.versionErr = fmt.Errorf("the Fleet server reported version %q", v.Version)
+			}
+		case isRefusal(err):
+			c.versionErr = err
+		case c.serverVersionOverride == "":
+			return "", err
+		}
+	}
 	if c.cachedVersion != "" {
 		return c.cachedVersion, nil
 	}
-	if c.versionErr != nil {
-		return "", c.versionErr
+	if c.serverVersionOverride != "" {
+		return c.serverVersionOverride, nil
 	}
-	v, err := c.GetVersion(ctx)
-	if err != nil {
-		var apiErr *APIError
-		if errors.As(err, &apiErr) && (apiErr.StatusCode == http.StatusUnauthorized ||
-			apiErr.StatusCode == http.StatusForbidden || apiErr.StatusCode == http.StatusNotFound) {
-			c.versionErr = err
-		}
-		return "", err
-	}
-	c.cachedVersion = v.Version
-	return c.cachedVersion, nil
+	return "", c.versionErr
+}
+
+// isRefusal reports whether err is a 401, 403 or 404 from Fleet.
+func isRefusal(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && (apiErr.StatusCode == http.StatusUnauthorized ||
+		apiErr.StatusCode == http.StatusForbidden || apiErr.StatusCode == http.StatusNotFound)
 }
 
 // ParseMajorMinor reads the major and minor numbers from "4.93.0",

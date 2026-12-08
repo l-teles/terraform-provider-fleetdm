@@ -302,7 +302,7 @@ func TestUpdateAppConfig(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-token", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{pinVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-token", VerifyTLS: false})
 
 	config, err := client.UpdateAppConfig(context.Background(), &UpdateAppConfigRequest{
 		OrgInfo: &OrgInfoUpdate{OrgName: "Updated Org"},
@@ -391,7 +391,7 @@ func TestUpdateAppConfigHostNameTemplate(t *testing.T) {
 			}))
 			defer server.Close()
 
-			client, err := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-token", VerifyTLS: false})
+			client, err := NewClient(ClientConfig{pinVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-token", VerifyTLS: false})
 			if err != nil {
 				t.Fatalf("NewClient failed: %v", err)
 			}

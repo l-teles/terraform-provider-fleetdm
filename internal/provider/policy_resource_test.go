@@ -1652,6 +1652,9 @@ func newFakePolicyAutomationServer(t *testing.T) *fakePolicyAutomationServer {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
+		if serveFleetVersion(w, r, "4.95.0") {
+			return
+		}
 		switch {
 		case r.URL.Path == base && r.Method == http.MethodPost:
 			f.apply(t, r, true)
@@ -2193,6 +2196,9 @@ func TestAccPolicyResource_patchDeadlineNotEchoedMock(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
+		if serveFleetVersion(w, r, "4.95.0") {
+			return
+		}
 		switch {
 		case r.URL.Path == base && r.Method == http.MethodPost:
 			var body map[string]json.RawMessage
