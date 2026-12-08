@@ -117,7 +117,7 @@ jobs:
     # Acceptance tests against a live Fleet instance (Docker Compose)
     # -------------------------------------------------------------------------
     acceptance:
-        name: Acceptance Tests (Terraform ${{ matrix.terraform }}${{ matrix.fleet_tag == 'latest' && ', Fleet latest (canary)' || '' }})
+        name: Acceptance Tests (Terraform ${{ matrix.terraform }}, Fleet ${{ matrix.fleet_tag }}${{ matrix.fleet_tag == 'latest' && ' (canary)' || '' }})
         needs: build
         runs-on: ubuntu-latest
         timeout-minutes: 45
@@ -133,8 +133,10 @@ jobs:
                     - "1.5.*"
                     - "1.14.*"
                     - "1.15.*"
+                # Both Fleet majors are supported: Fleet 5 changed the API shape.
                 fleet_tag:
                     - "v4.95.0"
+                    - "v5.0.0"
                 include:
                     # Canary: latest Fleet release on one Terraform version, so a
                     # breaking Fleet update is visible but isolated from the pinned
