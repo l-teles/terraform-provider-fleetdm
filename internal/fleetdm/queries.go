@@ -253,10 +253,20 @@ func (c *Client) UpdateQuery(ctx context.Context, id int, req UpdateQueryRequest
 	return &q, nil
 }
 
-// DeleteQuery deletes a report by ID.
+// DeleteQuery deletes a report by ID, through each version's single-report
+// route: DELETE /reports/id/{id} on Fleet 4 and DELETE /reports/{id} on Fleet 5.
+// Fleet 4 reads DELETE /reports/{x} as a name, so when only the server_version
+// override says Fleet 5 it uses POST /reports/delete, which is by ID on both.
 func (c *Client) DeleteQuery(ctx context.Context, id int) error {
-	endpoint := fmt.Sprintf("/reports/id/%d", id)
-	err := c.Delete(ctx, endpoint, nil, nil)
+	var err error
+	switch {
+	case !c.isFleet5(ctx):
+		err = c.Delete(ctx, fmt.Sprintf("/reports/id/%d", id), nil, nil)
+	case c.fleet5FromServer():
+		err = c.Delete(ctx, fmt.Sprintf("/reports/%d", id), nil, nil)
+	default:
+		err = c.Post(ctx, "/reports/delete", map[string][]int{"ids": {id}}, nil)
+	}
 	if err != nil {
 		return fmt.Errorf("failed to delete report %d: %w", id, err)
 	}

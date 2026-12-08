@@ -44,6 +44,12 @@ func listPoliciesBlockingTitleDelete(ctx context.Context, client *fleetdm.Client
 // append to the caller's response. Caller checks the return value and
 // short-circuits before calling DeleteSoftwarePackage.
 func detachPoliciesBeforeTitleDelete(ctx context.Context, client *fleetdm.Client, titleID int, teamID *int) diag.Diagnostics {
+	// Software has no global scope: a nil team is Unassigned, whose policies
+	// are fleet 0's, not the global ones.
+	if teamID == nil {
+		unassigned := 0
+		teamID = &unassigned
+	}
 	install, patch, err := listPoliciesBlockingTitleDelete(ctx, client, titleID, teamID)
 	if err != nil {
 		var diags diag.Diagnostics
@@ -53,22 +59,24 @@ func detachPoliciesBeforeTitleDelete(ctx context.Context, client *fleetdm.Client
 		)
 		return diags
 	}
-	for _, p := range install {
-		if err := client.SetPolicyInstallSoftwareTitleID(ctx, p.ID, teamID, nil); err != nil {
-			var diags diag.Diagnostics
-			diags.AddError(
-				"Error detaching install_software automation",
-				fmt.Sprintf("Could not detach install_software automation from policy %d (%q) before delete: %s", p.ID, p.Name, err.Error()),
-			)
-			return diags
-		}
-	}
+	// Patch policies go first: Fleet 5 can't detach them, and failing there
+	// leaves the install automations untouched.
 	for _, p := range patch {
 		if err := client.SetPolicyPatchSoftwareTitleID(ctx, p.ID, teamID, nil); err != nil {
 			var diags diag.Diagnostics
 			diags.AddError(
 				"Error detaching patch_software automation",
 				fmt.Sprintf("Could not detach patch_software automation from policy %d (%q) before delete: %s", p.ID, p.Name, err.Error()),
+			)
+			return diags
+		}
+	}
+	for _, p := range install {
+		if err := client.SetPolicyInstallSoftwareTitleID(ctx, p.ID, teamID, nil); err != nil {
+			var diags diag.Diagnostics
+			diags.AddError(
+				"Error detaching install_software automation",
+				fmt.Sprintf("Could not detach install_software automation from policy %d (%q) before delete: %s", p.ID, p.Name, err.Error()),
 			)
 			return diags
 		}

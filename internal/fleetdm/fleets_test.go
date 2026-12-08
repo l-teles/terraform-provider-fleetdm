@@ -146,7 +146,7 @@ func TestClient_UpdateTeam(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{
+	client, _ := NewClient(ClientConfig{pinVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-key",
 	})

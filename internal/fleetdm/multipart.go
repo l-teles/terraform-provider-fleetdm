@@ -34,7 +34,7 @@ func (c *Client) doMultipartRequestMulti(ctx context.Context, method, endpoint, 
 		return nil, fmt.Errorf("failed to write file content: %w", err)
 	}
 
-	if err := writeMultiFields(writer, fields); err != nil {
+	if err := c.writeFleetFields(ctx, writer, fields); err != nil {
 		return nil, err
 	}
 
@@ -63,7 +63,7 @@ func (c *Client) doMultipartFormRequestMulti(ctx context.Context, method, endpoi
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)
 
-	if err := writeMultiFields(writer, fields); err != nil {
+	if err := c.writeFleetFields(ctx, writer, fields); err != nil {
 		return nil, err
 	}
 
@@ -87,6 +87,15 @@ func singleValueFields(fields map[string]string) map[string][]string {
 	return multi
 }
 
+// writeFleetFields is writeMultiFields with the fleet field named for the server.
+func (c *Client) writeFleetFields(ctx context.Context, writer *multipart.Writer, fields map[string][]string) error {
+	fields, err := c.fleetFormFields(ctx, fields)
+	if err != nil {
+		return err
+	}
+	return writeMultiFields(writer, fields)
+}
+
 // writeMultiFields writes each value of every key as its own form field.
 func writeMultiFields(writer *multipart.Writer, fields map[string][]string) error {
 	for k, values := range fields {
@@ -102,6 +111,10 @@ func writeMultiFields(writer *multipart.Writer, fields map[string][]string) erro
 // sendMultipart executes a multipart/form-data request whose body has already
 // been built and closed. Shared by doMultipartRequest and doMultipartFormRequest.
 func (c *Client) sendMultipart(ctx context.Context, method, endpoint string, body io.Reader, contentType string) ([]byte, error) {
+	endpoint, err := c.fleetEndpoint(ctx, endpoint)
+	if err != nil {
+		return nil, err
+	}
 	reqURL := c.BaseURL + endpoint
 	httpReq, err := http.NewRequestWithContext(ctx, method, reqURL, body)
 	if err != nil {
@@ -125,7 +138,7 @@ func (c *Client) sendMultipart(ctx context.Context, method, endpoint string, bod
 	}
 
 	if resp.StatusCode >= 400 {
-		return nil, newAPIError(resp.StatusCode, respBody)
+		return nil, c.apiError(resp.StatusCode, respBody)
 	}
 
 	return respBody, nil

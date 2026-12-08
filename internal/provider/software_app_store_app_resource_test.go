@@ -17,6 +17,7 @@ func testAccSoftwareAppStoreAppConfig(serverURL string) string {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_app_store_app" "test" {
@@ -70,6 +71,7 @@ func TestAccSoftwareAppStoreAppResource_wrongTypeOnImport(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_app_store_app" "imp" {
@@ -107,6 +109,7 @@ func TestAccSoftwareAppStoreAppResource_labelLifecycle(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_app_store_app" "test" {
@@ -211,7 +214,9 @@ func TestAccSoftwareAppStoreAppResource_basic(t *testing.T) {
 			})
 		case r.URL.Path == "/api/v1/fleet/software/titles/100/available_for_install" && r.Method == http.MethodDelete:
 			w.WriteHeader(http.StatusNoContent)
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			// Delete handler enumerates policies to detach install_software
 			// automation before issuing the DELETE.
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
@@ -254,6 +259,7 @@ func TestAccSoftwareAppStoreAppResource_installDuringSetupLifecycle(t *testing.T
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_app_store_app" "test" {
@@ -346,6 +352,7 @@ func TestAccSoftwareAppStoreAppResource_displayNameLifecycle(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_app_store_app" "test" {
@@ -406,6 +413,7 @@ func TestAccSoftwareAppStoreAppResource_labelsIncludeAllLifecycle(t *testing.T) 
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_app_store_app" "test" {
@@ -474,6 +482,7 @@ func testAccVPPConfig(serverURL, extra string) string {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_app_store_app" "test" {

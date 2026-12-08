@@ -46,6 +46,9 @@ func newFakeHiddenPolicyServer(t *testing.T, teamID *int64) *fakeHiddenPolicySer
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
+		if serveFleetVersion(w, r, "4.95.0") {
+			return
+		}
 		switch {
 		case r.URL.Path == base && r.Method == http.MethodPost:
 			f.apply(t, r)
@@ -126,6 +129,7 @@ func testAccPolicyHiddenMockConfig(serverURL, extra string) string {
 	return fmt.Sprintf(`
 provider "fleetdm" {
   server_address = %[1]q
+  server_version = "4.95.0"
   api_key        = "test-token"
 }
 
@@ -243,6 +247,7 @@ func TestAccPolicyResource_hiddenConflictsWithConditionalAccess(t *testing.T) {
 		return fmt.Sprintf(`
 provider "fleetdm" {
   server_address = "http://127.0.0.1:1"
+  server_version = "4.95.0"
   api_key        = "test-token"
 }
 

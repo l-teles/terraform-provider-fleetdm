@@ -66,7 +66,9 @@ func TestAccSoftwarePackageResource_basic(t *testing.T) {
 			})
 		case r.URL.Path == "/api/v1/fleet/software/titles/42/available_for_install" && r.Method == "DELETE":
 			w.WriteHeader(http.StatusNoContent)
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			// Delete handler enumerates policies to detach install_software /
 			// patch_software automation before issuing the DELETE.
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
@@ -123,7 +125,9 @@ func TestAccSoftwarePackageResource_vpp(t *testing.T) {
 			})
 		case r.URL.Path == "/api/v1/fleet/software/titles/100/available_for_install" && r.Method == "DELETE":
 			w.WriteHeader(http.StatusNoContent)
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			// Delete handler enumerates policies to detach install_software /
 			// patch_software automation before issuing the DELETE.
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
@@ -181,7 +185,9 @@ func TestAccSoftwarePackageResource_fleet_maintained(t *testing.T) {
 			})
 		case r.URL.Path == "/api/v1/fleet/software/titles/200/available_for_install" && r.Method == "DELETE":
 			w.WriteHeader(http.StatusNoContent)
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			// Delete handler enumerates policies to detach install_software /
 			// patch_software automation before issuing the DELETE.
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
@@ -212,6 +218,7 @@ func testAccSoftwarePackageResourceConfig_vpp(serverURL string) string {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "vpp_test" {
@@ -228,6 +235,7 @@ func testAccSoftwarePackageResourceConfig_fleet_maintained(serverURL string) str
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "fma_test" {
@@ -354,7 +362,9 @@ func fleetSoftwareHandler(t *testing.T, state *fleetSWMockState) http.HandlerFun
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet,
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet,
 			strings.HasPrefix(r.URL.Path, "/api/v1/fleet/fleets/") && strings.HasSuffix(r.URL.Path, "/policies") && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
 		case r.URL.Path == "/api/v1/fleet/software/package" && r.Method == "POST":
@@ -576,6 +586,7 @@ func testAccSoftwarePackageResourceConfig_s3(fleetURL, s3URL string) string {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "s3_test" {
@@ -596,6 +607,7 @@ func testAccSoftwarePackageResourceConfig_s3WithExpected(fleetURL, s3URL, expect
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "s3_test" {
@@ -821,6 +833,7 @@ func TestAccSoftwarePackageResource_s3_expectedSHA_malformed(t *testing.T) {
 provider "fleetdm" {
   server_address = "http://invalid.test"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "s3_test" {
@@ -843,6 +856,7 @@ func testAccSoftwarePackageResourceConfig(serverURL, pkgPath string) string {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "test" {
@@ -937,6 +951,7 @@ func testAccSoftwarePackageResourceConfig_team(serverURL, pkgPath string, teamID
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "test" {
@@ -977,7 +992,7 @@ func TestAccSoftwarePackageResource_replaceWithAttachedPolicy(t *testing.T) {
 	initialTitleRef := 60
 	ps := &fleetPolicyMockState{installSoftwareTitleID: &initialTitleRef}
 
-	handler := installSoftwarePolicyHandler(t, ps, fleet, "/api/v1/fleet/global/policies", "/api/v1/fleet/global/policies/1")
+	handler := installSoftwarePolicyHandler(t, ps, fleet, "/api/v1/fleet/fleets/0/policies", "/api/v1/fleet/fleets/0/policies/1")
 	fleetServer := httptest.NewServer(handler)
 	defer fleetServer.Close()
 
@@ -1132,6 +1147,7 @@ func testAccSoftwarePackageResourceConfig_metadata(serverURL, pkgPath string, se
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "test" {
@@ -1174,7 +1190,9 @@ func TestAccSoftwarePackageResource_metadataOnlyUpdateUsesMultipart(t *testing.T
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
 		case r.URL.Path == "/api/v1/fleet/software/package" && r.Method == http.MethodPost:
 			// On create the upload itself carries the initial metadata; the
@@ -1533,7 +1551,9 @@ func newFakeFleetForLabels(t *testing.T) *fakeFleetForLabels {
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
 		case r.URL.Path == "/api/v1/fleet/software/package" && r.Method == http.MethodPost:
 			if err := r.ParseMultipartForm(1 << 20); err != nil {
@@ -1601,6 +1621,7 @@ func testAccSoftwarePackageResourceConfig_labels(serverURL, pkgPath, labelBlock 
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "test" {
@@ -1799,7 +1820,9 @@ func newFakeFleetForTypeRouting(t *testing.T, titleID int, source string) *fakeF
 		w.Header().Set("Content-Type", "application/json")
 		idStr := strconv.Itoa(f.titleID)
 		switch {
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
 
 		case r.URL.Path == "/api/v1/fleet/software/package" && r.Method == http.MethodPost:
@@ -1939,6 +1962,7 @@ func TestAccSoftwarePackageResource_typeAwareAutomaticInstall_package(t *testing
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "test" {
@@ -1985,6 +2009,7 @@ func TestAccSoftwarePackageResource_typeAwareAutomaticInstall_vpp(t *testing.T) 
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "test" {
@@ -2031,6 +2056,7 @@ func TestAccSoftwarePackageResource_typeAwareAutomaticInstall_fleetMaintained(t 
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "test" {

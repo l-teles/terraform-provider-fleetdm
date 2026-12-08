@@ -72,9 +72,23 @@ func TestAccHostDataSource_byID(t *testing.T) {
 }
 
 func TestAccHostDataSource_byIdentifier(t *testing.T) {
+	// Fleet 5 moved the lookup to /hosts/{identifier} and names the fleet fields.
+	for version, path := range map[string]string{
+		"4.95.0": "/api/v1/fleet/hosts/identifier/SN12345678",
+		"5.0.0":  "/api/v1/fleet/hosts/SN12345678",
+	} {
+		t.Run(version, func(t *testing.T) { testAccHostDataSourceByIdentifier(t, version, path) })
+	}
+}
+
+func testAccHostDataSourceByIdentifier(t *testing.T, version, path string) {
+	fleetIDKey, fleetNameKey := "team_id", "team_name"
+	if version == "5.0.0" {
+		fleetIDKey, fleetNameKey = "fleet_id", "fleet_name"
+	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		if r.URL.Path == "/api/v1/fleet/hosts/identifier/SN12345678" && r.Method == "GET" {
+		if r.URL.Path == path && r.Method == "GET" {
 			json.NewEncoder(w).Encode(map[string]interface{}{
 				"host": map[string]interface{}{
 					"id":                           42,
@@ -97,8 +111,8 @@ func TestAccHostDataSource_byIdentifier(t *testing.T) {
 					"primary_ip":                   "10.0.0.5",
 					"primary_mac":                  "aa:bb:cc:dd:ee:ff",
 					"public_ip":                    "1.2.3.4",
-					"team_id":                      nil,
-					"team_name":                    "",
+					fleetIDKey:                     3,
+					fleetNameKey:                   "Workstations",
 					"status":                       "online",
 					"gigs_disk_space_available":    100.5,
 					"percent_disk_space_available": 45.3,
@@ -117,9 +131,11 @@ func TestAccHostDataSource_byIdentifier(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccHostDataSourceConfigByIdentifier(server.URL, "SN12345678"),
+				Config: testAccHostDataSourceConfigByIdentifier(server.URL, version, "SN12345678"),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("data.fleetdm_host.test", "id", "42"),
+					resource.TestCheckResourceAttr("data.fleetdm_host.test", "team_id", "3"),
+					resource.TestCheckResourceAttr("data.fleetdm_host.test", "team_name", "Workstations"),
 					resource.TestCheckResourceAttr("data.fleetdm_host.test", "identifier", "SN12345678"),
 					resource.TestCheckResourceAttr("data.fleetdm_host.test", "hostname", "my-mac.local"),
 					resource.TestCheckResourceAttr("data.fleetdm_host.test", "platform", "darwin"),
@@ -184,15 +200,16 @@ data "fleetdm_host" "test" {
 `, serverURL, id)
 }
 
-func testAccHostDataSourceConfigByIdentifier(serverURL, identifier string) string {
+func testAccHostDataSourceConfigByIdentifier(serverURL, version, identifier string) string {
 	return fmt.Sprintf(`
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = %[2]q
 }
 
 data "fleetdm_host" "test" {
-  identifier = %[2]q
+  identifier = %[3]q
 }
-`, serverURL, identifier)
+`, serverURL, version, identifier)
 }

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
 )
 
@@ -33,4 +34,22 @@ func testAccPreCheck(t *testing.T) {
 // for acceptance tests. Uses environment variables for configuration.
 func providerConfig() string {
 	return "provider \"fleetdm\" {}\n"
+}
+
+func TestResolveServerVersion(t *testing.T) {
+	cases := []struct {
+		name       string
+		configured types.String
+		env, want  string
+	}{
+		{"configured wins", types.StringValue("5.0.0"), "4.95.0", "5.0.0"},
+		{"null uses env", types.StringNull(), "5.0.0", "5.0.0"},
+		{"unknown uses env", types.StringUnknown(), "5.0.0", "5.0.0"},
+		{"neither", types.StringNull(), "", ""},
+	}
+	for _, tc := range cases {
+		if got := resolveServerVersion(tc.configured, tc.env); got != tc.want {
+			t.Errorf("%s: resolveServerVersion = %q, want %q", tc.name, got, tc.want)
+		}
+	}
 }

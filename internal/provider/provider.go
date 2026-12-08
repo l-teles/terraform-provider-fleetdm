@@ -31,6 +31,7 @@ type FleetDMProviderModel struct {
 	APIKey        types.String `tfsdk:"api_key"`
 	VerifyTLS     types.Bool   `tfsdk:"verify_tls"`
 	Timeout       types.Int64  `tfsdk:"timeout"`
+	ServerVersion types.String `tfsdk:"server_version"`
 }
 
 // New creates a new provider instance.
@@ -105,6 +106,21 @@ Similarly, the server address can be provided via:
 				MarkdownDescription: "The timeout for API requests in seconds. Defaults to `30`.",
 				Optional:            true,
 			},
+			"server_version": schema.StringAttribute{
+				Description: "The Fleet server version (e.g. '5.0.0'). Fleet 4 and Fleet 5 expect different API requests, " +
+					"so the provider reads the version from the server. When the API token can't read it, such as an " +
+					"API-only user whose allowed endpoints leave out \"Get Fleet version\", the provider assumes Fleet 4; " +
+					"set this for a Fleet 5 server in that case. It is used only when the version can't be read: " +
+					"the server's own version always wins. " +
+					"Can also be set via the FLEETDM_SERVER_VERSION environment variable.",
+				MarkdownDescription: "The Fleet server version (e.g. `5.0.0`). Fleet 4 and Fleet 5 expect different API requests, " +
+					"so the provider reads the version from the server. When the API token can't read it, such as an " +
+					"API-only user whose allowed endpoints leave out \"Get Fleet version\", the provider assumes Fleet 4; " +
+					"set this for a Fleet 5 server in that case. It is used only when the version can't be read: " +
+					"the server's own version always wins. " +
+					"Can also be set via the `FLEETDM_SERVER_VERSION` environment variable.",
+				Optional: true,
+			},
 		},
 	}
 }
@@ -172,6 +188,8 @@ func (p *FleetDMProvider) Configure(ctx context.Context, req provider.ConfigureR
 		timeout = config.Timeout.ValueInt64()
 	}
 
+	serverVersion := resolveServerVersion(config.ServerVersion, os.Getenv("FLEETDM_SERVER_VERSION"))
+
 	// Create the FleetDM client
 	tflog.Debug(ctx, "Creating FleetDM client", map[string]interface{}{
 		"server_address": serverAddress,
@@ -184,6 +202,7 @@ func (p *FleetDMProvider) Configure(ctx context.Context, req provider.ConfigureR
 		APIKey:        apiKey,
 		VerifyTLS:     verifyTLS,
 		Timeout:       int(timeout),
+		ServerVersion: serverVersion,
 	})
 
 	if err != nil {
@@ -280,4 +299,13 @@ func (p *FleetDMProvider) DataSources(ctx context.Context) []func() datasource.D
 		NewCertificatesDataSource,
 		NewRESTAPIEndpointsDataSource,
 	}
+}
+
+// resolveServerVersion picks the server_version fallback: the configured value
+// when it is known, otherwise the FLEETDM_SERVER_VERSION environment variable.
+func resolveServerVersion(configured types.String, env string) string {
+	if configured.IsNull() || configured.IsUnknown() {
+		return env
+	}
+	return configured.ValueString()
 }

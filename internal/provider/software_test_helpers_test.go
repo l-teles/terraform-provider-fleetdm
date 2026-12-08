@@ -221,6 +221,8 @@ func newFakeFleetSoftwareServer(t *testing.T) *fakeFleetSoftwareServer {
 		// patch_software automation before issuing DeleteSoftwarePackage.
 		// Match both shapes with empty bodies; tests that care about real
 		// policies override this with their own mock.
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
 		case (r.URL.Path == "/api/v1/fleet/global/policies" ||
 			(strings.HasPrefix(r.URL.Path, "/api/v1/fleet/fleets/") && strings.HasSuffix(r.URL.Path, "/policies"))) &&
 			r.Method == http.MethodGet:

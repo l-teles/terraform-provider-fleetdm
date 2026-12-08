@@ -89,7 +89,7 @@ func TestClient_ListMDMConfigProfiles_WithTeamID(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{
+	client, err := NewClient(ClientConfig{pinVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-key",
 	})
@@ -481,7 +481,7 @@ func TestClient_UpdateSetupExperience(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-key"})
+	client, _ := NewClient(ClientConfig{pinVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-key"})
 	enable := true
 	err := client.UpdateSetupExperience(context.Background(), &UpdateSetupExperienceRequest{
 		TeamID:            1,
@@ -516,7 +516,7 @@ func TestClient_UpdateSetupExperience_OptInFields(t *testing.T) {
 	server := captureSetupExperiencePatch(t, &body)
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-key"})
+	client, _ := NewClient(ClientConfig{pinVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-key"})
 	enabled, disabled := true, false
 	err := client.UpdateSetupExperience(context.Background(), &UpdateSetupExperienceRequest{
 		TeamID:                    7,
@@ -551,7 +551,7 @@ func TestClient_UpdateSetupExperience_OmitsUnsetOptInFields(t *testing.T) {
 	server := captureSetupExperiencePatch(t, &body)
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-key"})
+	client, _ := NewClient(ClientConfig{pinVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-key"})
 	enabled := true
 	err := client.UpdateSetupExperience(context.Background(), &UpdateSetupExperienceRequest{
 		TeamID:            1,
@@ -617,7 +617,7 @@ func TestClient_SetupExperience_BootstrapPackageSettings(t *testing.T) {
 	server := captureSetupExperiencePatch(t, &body)
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-key"})
+	client, _ := NewClient(ClientConfig{pinVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-key"})
 	enabled, disabled := true, false
 	if err := client.UpdateSetupExperience(context.Background(), &UpdateSetupExperienceRequest{
 		TeamID:                                 4,
@@ -651,7 +651,7 @@ func TestClient_SetupExperience_BootstrapPackageSettings(t *testing.T) {
 				_, _ = w.Write([]byte(payload))
 			}))
 			defer srv.Close()
-			c, _ := NewClient(ClientConfig{ServerAddress: srv.URL, APIKey: "test-key"})
+			c, _ := NewClient(ClientConfig{pinVersion: "4.95.0", ServerAddress: srv.URL, APIKey: "test-key"})
 			setup, err := c.GetSetupExperience(context.Background(), 4)
 			if err != nil {
 				t.Fatalf("GetSetupExperience failed: %v", err)
@@ -840,7 +840,7 @@ func TestClient_CreateConfigProfile(t *testing.T) {
 	server := httptest.NewServer(mux)
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-key"})
+	client, err := NewClient(ClientConfig{pinVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-key"})
 	if err != nil {
 		t.Fatalf("failed to create client: %v", err)
 	}

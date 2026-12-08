@@ -29,6 +29,7 @@ func testAccSoftwareCustomPackageConfig(serverURL, pkgPath string) string {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "test" {
@@ -44,6 +45,7 @@ func testAccSoftwareCustomPackageConfigUpdated(serverURL, pkgPath string) string
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "test" {
@@ -92,7 +94,9 @@ func TestAccSoftwareCustomPackageResource_basic(t *testing.T) {
 			})
 		case r.URL.Path == "/api/v1/fleet/software/titles/42/available_for_install" && r.Method == http.MethodDelete:
 			w.WriteHeader(http.StatusNoContent)
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			// Delete handler enumerates policies to detach install_software /
 			// patch_software automation before issuing the DELETE. CI's
 			// free-tier Fleet has no teams, so only the global endpoint is hit.
@@ -166,7 +170,9 @@ func TestAccSoftwareCustomPackageResource_omittedScriptsNoDiff(t *testing.T) {
 			})
 		case r.URL.Path == "/api/v1/fleet/software/titles/43/available_for_install" && r.Method == http.MethodDelete:
 			w.WriteHeader(http.StatusNoContent)
-		case r.URL.Path == "/api/v1/fleet/global/policies" && r.Method == http.MethodGet:
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
 			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
 		default:
 			http.NotFound(w, r)
@@ -178,6 +184,7 @@ func TestAccSoftwareCustomPackageResource_omittedScriptsNoDiff(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "test" {
@@ -289,6 +296,7 @@ func TestAccSoftwareCustomPackageResource_wrongTypeOnImport(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "imp" {
@@ -327,6 +335,7 @@ func TestAccSoftwareCustomPackageResource_conflictingLabels(t *testing.T) {
 provider "fleetdm" {
   server_address = "http://localhost:1"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "test" {
@@ -369,6 +378,7 @@ func TestAccSoftwareCustomPackageResource_installDuringSetupLifecycle(t *testing
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "test" {
@@ -476,6 +486,7 @@ func TestAccSoftwareCustomPackageResource_installDuringSetupOmitted(t *testing.T
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "test" {
@@ -533,6 +544,7 @@ func TestAccSoftwareCustomPackageResource_automaticInstallPolicyOnCreate(t *test
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "test" {
@@ -587,6 +599,7 @@ func TestAccSoftwareCustomPackageResource_attachedPolicyDoesNotForceReplacement(
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "test" {
@@ -664,6 +677,7 @@ func TestAccSoftwareCustomPackageResource_displayNameAndCategoriesLifecycle(t *t
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "test" {
@@ -738,6 +752,7 @@ func TestAccSoftwareCustomPackageResource_labelsIncludeAllLifecycle(t *testing.T
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "test" {
@@ -829,6 +844,7 @@ func TestAccSoftwareCustomPackageResource_pythonScriptInstaller(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "py" {
@@ -950,6 +966,7 @@ func TestAccSoftwareCustomPackageResource_rejectsEmptyLabelName(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "test" {
@@ -1002,6 +1019,7 @@ func TestAccSoftwareCustomPackageResource_categoriesRoundTrip(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "test" {
@@ -1094,6 +1112,7 @@ func TestAccSoftwareCustomPackageResource_labelOrderIsNotADiff(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "test" {
@@ -1349,6 +1368,7 @@ func TestAccSoftwareCustomPackageResource_preInstallQueryOwnership(t *testing.T)
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_custom_package" "test" {

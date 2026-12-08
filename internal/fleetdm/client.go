@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -48,6 +49,23 @@ type Client struct {
 	// against the Fleet UI remain a user-facing concern — documented on
 	// the install_during_setup attribute.
 	setupExperienceMu sync.Map
+
+	// serverVersionOverride stands in for the server's version when it
+	// can't be read.
+	serverVersionOverride string
+	// versionMu guards cachedVersion, the server version once looked up.
+	versionMu     sync.Mutex
+	cachedVersion string
+	// versionErr is a lookup refusal, kept so later calls don't repeat it.
+	versionErr error
+	// retryErr is the last transient lookup failure, reused until
+	// versionRetryAfter has passed so waiting requests don't each repeat it.
+	retryErr          error
+	retryErrAt        time.Time
+	versionRetryAfter time.Duration
+	// versionUnknown records that the last version check assumed Fleet 4. It
+	// isn't guarded by versionMu: the error path of the lookup itself reads it.
+	versionUnknown atomic.Bool
 }
 
 // ClientConfig holds configuration options for creating a new Client.
@@ -63,6 +81,14 @@ type ClientConfig struct {
 
 	// Timeout is the timeout for HTTP requests in seconds. Defaults to 30.
 	Timeout int
+
+	// ServerVersion (e.g. "4.95.0") is used when the server's version can't
+	// be read, such as for tokens denied the version endpoint.
+	ServerVersion string
+
+	// pinVersion fixes the server version without a lookup, for this
+	// package's tests.
+	pinVersion string
 }
 
 // NewClient creates a new FleetDM API client.
@@ -88,6 +114,13 @@ func NewClient(config ClientConfig) (*Client, error) {
 	}
 
 	baseURL := fmt.Sprintf("%s://%s/api/v1/fleet", parsedURL.Scheme, parsedURL.Host)
+
+	serverVersion := strings.TrimSpace(config.ServerVersion)
+	if serverVersion != "" {
+		if major, _, ok := ParseMajorMinor(serverVersion); !ok || major < 1 {
+			return nil, fmt.Errorf("invalid server version %q: expected a version like 4.95.0", config.ServerVersion)
+		}
+	}
 
 	// Set default timeout
 	timeout := config.Timeout
@@ -120,6 +153,10 @@ func NewClient(config ClientConfig) (*Client, error) {
 		APIKey:     config.APIKey,
 		HTTPClient: httpClient,
 		UserAgent:  "terraform-provider-fleetdm",
+
+		serverVersionOverride: serverVersion,
+		cachedVersion:         config.pinVersion,
+		versionRetryAfter:     30 * time.Second,
 	}, nil
 }
 
@@ -128,6 +165,8 @@ type APIError struct {
 	StatusCode int
 	Message    string
 	Errors     []ErrorDetail `json:"errors,omitempty"`
+	// Hint, when set, is appended to the error to suggest a fix.
+	Hint string `json:"-"`
 }
 
 // ErrorDetail represents a detailed error from the FleetDM API.
@@ -137,6 +176,14 @@ type ErrorDetail struct {
 }
 
 func (e *APIError) Error() string {
+	msg := e.message()
+	if e.Hint != "" {
+		msg += "\n\n" + e.Hint
+	}
+	return msg
+}
+
+func (e *APIError) message() string {
 	if len(e.Errors) > 0 {
 		var errMsgs []string
 		for _, err := range e.Errors {
@@ -145,6 +192,13 @@ func (e *APIError) Error() string {
 		return fmt.Sprintf("FleetDM API error (status %d): %s - %s", e.StatusCode, e.Message, strings.Join(errMsgs, "; "))
 	}
 	return fmt.Sprintf("FleetDM API error (status %d): %s", e.StatusCode, e.Message)
+}
+
+// apiError is newAPIError plus the client's hint for a Fleet 5 rejection.
+func (c *Client) apiError(statusCode int, respBody []byte) *APIError {
+	e := newAPIError(statusCode, respBody)
+	c.upgradeHint(e, respBody)
+	return e
 }
 
 // newAPIError builds an *APIError from a >=400 response, preferring Fleet's
@@ -208,10 +262,18 @@ func readResponseBodyLimit(body io.Reader, limit int) ([]byte, error) {
 
 // doRequest performs an HTTP request to the FleetDM API.
 func (c *Client) doRequest(ctx context.Context, method, endpoint string, body interface{}, result interface{}) error {
+	endpoint, err := c.fleetEndpoint(ctx, endpoint)
+	if err != nil {
+		return err
+	}
 	reqURL := c.BaseURL + endpoint
 
 	var bodyReader io.Reader
 	if body != nil {
+		body, err = c.fleetJSONBody(ctx, body)
+		if err != nil {
+			return err
+		}
 		jsonBody, err := json.Marshal(body)
 		if err != nil {
 			return fmt.Errorf("failed to marshal request body: %w", err)
@@ -244,7 +306,7 @@ func (c *Client) doRequest(ctx context.Context, method, endpoint string, body in
 	}
 
 	if resp.StatusCode >= 400 {
-		return newAPIError(resp.StatusCode, respBody)
+		return c.apiError(resp.StatusCode, respBody)
 	}
 
 	if result != nil && len(respBody) > 0 {

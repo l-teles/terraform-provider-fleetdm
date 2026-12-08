@@ -3,7 +3,9 @@ package fleetdm
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -235,6 +237,20 @@ type ListHostsOptions struct {
 func (c *Client) ListHosts(ctx context.Context, opts ListHostsOptions) ([]Host, error) {
 	params := make(map[string]string)
 
+	// Fleet 5 removed the software_id and bootstrap_package filter names.
+	softwareIDKey, bootstrapKey := "software_id", "bootstrap_package"
+	if opts.SoftwareID > 0 || opts.BootstrapPackage != "" {
+		five := c.isFleet5(ctx)
+		if five {
+			softwareIDKey, bootstrapKey = "software_version_id", "macos_bootstrap_package"
+			// Both name a software version there, so two values can't both apply.
+			if opts.SoftwareID > 0 && opts.SoftwareVersionID > 0 && opts.SoftwareID != opts.SoftwareVersionID {
+				return nil, fmt.Errorf("fleet 5 filters hosts by one software version: software_id %d and software_version_id %d differ",
+					opts.SoftwareID, opts.SoftwareVersionID)
+			}
+		}
+	}
+
 	if opts.Page > 0 {
 		params["page"] = strconv.Itoa(opts.Page - 1) // API uses 0-based paging
 	}
@@ -263,7 +279,7 @@ func (c *Client) ListHosts(ctx context.Context, opts ListHostsOptions) ([]Host, 
 		params["policy_response"] = opts.PolicyResponse
 	}
 	if opts.SoftwareID > 0 {
-		params["software_id"] = strconv.Itoa(opts.SoftwareID)
+		params[softwareIDKey] = strconv.Itoa(opts.SoftwareID)
 	}
 	if opts.SoftwareVersionID > 0 {
 		params["software_version_id"] = strconv.Itoa(opts.SoftwareVersionID)
@@ -293,7 +309,7 @@ func (c *Client) ListHosts(ctx context.Context, opts ListHostsOptions) ([]Host, 
 		params["macos_settings_disk_encryption"] = opts.MacOSSettingsDiskEncryption
 	}
 	if opts.BootstrapPackage != "" {
-		params["bootstrap_package"] = opts.BootstrapPackage
+		params[bootstrapKey] = opts.BootstrapPackage
 	}
 	if opts.MacOSSetupAssistant != "" {
 		params["macos_setup_assistant"] = opts.MacOSSetupAssistant
@@ -334,16 +350,42 @@ func (c *Client) GetHost(ctx context.Context, id int) (*Host, error) {
 	return &response.Host, nil
 }
 
-// GetHostByIdentifier returns a host by identifier (hostname, UUID, or serial number).
+// GetHostByIdentifier returns a host by identifier (hostname, UUID, or serial
+// number). Fleet 5 removed /hosts/identifier/{identifier}; its
+// /hosts/{id} takes an identifier too, trying it as a host ID first.
 func (c *Client) GetHostByIdentifier(ctx context.Context, identifier string) (*Host, error) {
 	var response struct {
 		Host Host `json:"host"`
 	}
 
-	err := c.Get(ctx, fmt.Sprintf("/hosts/identifier/%s", identifier), nil, &response)
-	if err != nil {
+	five := c.isFleet5(ctx)
+	endpoint := "/hosts/identifier/" + url.PathEscape(identifier)
+	if five {
+		endpoint = "/hosts/" + url.PathEscape(identifier)
+	}
+	if err := c.Get(ctx, endpoint, nil, &response); err != nil {
 		return nil, fmt.Errorf("failed to get host by identifier %q: %w", identifier, err)
+	}
+	if five && matchedByHostID(&response.Host, identifier) {
+		return nil, fmt.Errorf("failed to get host by identifier %q: Fleet 5 matched host ID %d rather than a host "+
+			"with that serial number, UUID or hostname", identifier, response.Host.ID)
 	}
 
 	return &response.Host, nil
+}
+
+// matchedByHostID reports whether Fleet 5 resolved a numeric identifier as a
+// host ID (it tries that first) rather than as the host's serial number, UUID
+// or hostname. It parses the identifier as Fleet does, so "0123" is ID 123.
+func matchedByHostID(h *Host, identifier string) bool {
+	id, err := strconv.ParseUint(identifier, 10, 32)
+	if err != nil || h.ID < 0 || id != uint64(h.ID) {
+		return false
+	}
+	for _, v := range []string{h.HardwareSerial, h.UUID, h.Hostname} {
+		if strings.EqualFold(v, identifier) {
+			return false
+		}
+	}
+	return true
 }

@@ -103,11 +103,16 @@ echo "Login successful." >&2
 #    WSTEP identity cert (see docker-compose.yml). Non-fatal: tests that need
 #    MDM skip or fail visibly if this does not stick.
 # ---------------------------------------------------------------------------
-mdm_http=$(curl -s -o /dev/null -w "%{http_code}" \
-  -X PATCH "${FLEET_URL}/api/v1/fleet/config" \
-  -H "Authorization: Bearer ${token}" \
-  -H "Content-Type: application/json" \
-  -d '{"mdm":{"windows_enabled_and_configured":true}}')
+# Fleet 5 renamed the key to windows_mdm_enabled and rejects the old one with
+# a 422; Fleet 4 only knows windows_enabled_and_configured. Try both.
+for key in windows_mdm_enabled windows_enabled_and_configured; do
+  mdm_http=$(curl -s -o /dev/null -w "%{http_code}" \
+    -X PATCH "${FLEET_URL}/api/v1/fleet/config" \
+    -H "Authorization: Bearer ${token}" \
+    -H "Content-Type: application/json" \
+    -d "{\"mdm\":{\"${key}\":true}}")
+  [ "$mdm_http" = "200" ] && break
+done
 if [ "$mdm_http" = "200" ]; then
   echo "Windows MDM enabled." >&2
 else

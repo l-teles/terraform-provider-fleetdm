@@ -61,11 +61,16 @@ type setupExperienceMock struct {
 	mu       sync.Mutex
 	patches  []map[string]any
 	settings map[string]any
+	// version is the Fleet version the mock reports; empty means 4.95.0. A
+	// Fleet 5 mock serves the settings under the "fleet" wrapper and
+	// mdm.setup_experience, the only place Fleet 5 reports them.
+	version string
 }
 
 func (m *setupExperienceMock) handler(t *testing.T) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case serveFleetVersion(w, r, m.version):
 		case r.URL.Path == "/api/v1/fleet/setup_experience" && r.Method == http.MethodPatch:
 			var body map[string]any
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -81,6 +86,14 @@ func (m *setupExperienceMock) handler(t *testing.T) http.HandlerFunc {
 			settings := maps.Clone(m.settings)
 			m.mu.Unlock()
 			w.Header().Set("Content-Type", "application/json")
+			if strings.HasPrefix(m.version, "5.") {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"fleet": map[string]any{
+						"mdm": map[string]any{"setup_experience": settings},
+					},
+				})
+				return
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"team": map[string]any{
 					"mdm": map[string]any{"macos_setup": settings},
@@ -272,6 +285,7 @@ func TestAccSetupExperienceResource_lockEndUserInfoRequiresAuth(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_setup_experience" "test" {
@@ -306,6 +320,7 @@ func TestAccSetupExperienceResource_bootstrapPackageSettings(t *testing.T) {
 provider "fleetdm" {
   server_address = %q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_setup_experience" "test" {
@@ -366,6 +381,7 @@ func TestAccSetupExperienceResource_bootstrapPackageSettingsOlderFleet(t *testin
 provider "fleetdm" {
   server_address = %q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_setup_experience" "test" {
@@ -394,6 +410,7 @@ func TestAccSetupExperienceResource_bootstrapPackageSettingsOlderFleetUpdate(t *
 provider "fleetdm" {
   server_address = %q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_setup_experience" "test" {
@@ -517,6 +534,7 @@ func testAccSetupExperienceResourceConfig(serverURL string, teamID int, enableEn
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_setup_experience" "test" {
@@ -532,6 +550,7 @@ func testAccSetupExperienceResourceConfigOptIn(serverURL string, teamID int) str
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_setup_experience" "test" {

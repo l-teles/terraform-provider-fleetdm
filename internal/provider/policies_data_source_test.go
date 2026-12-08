@@ -90,6 +90,7 @@ func testAccPoliciesDataSourceConfig(serverURL string) string {
 	return `
 provider "fleetdm" {
   server_address = "` + serverURL + `"
+  server_version = "4.95.0"
   api_key        = "test-token"
 }
 
@@ -160,6 +161,7 @@ func testAccPoliciesDataSourceConfigPlatform(serverURL, platform string) string 
 	return fmt.Sprintf(`
 provider "fleetdm" {
   server_address = %[1]q
+  server_version = "4.95.0"
   api_key        = "test-token"
 }
 

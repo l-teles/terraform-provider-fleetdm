@@ -45,6 +45,8 @@ type fakeFleet struct {
 	agentOptionsBodies []string
 	// agentOptionsStatus, when non-zero, makes the agent options endpoint fail.
 	agentOptionsStatus int
+	// version is the Fleet version the fake reports; empty means 4.95.0.
+	version string
 }
 
 func newFakeFleet() *fakeFleet {
@@ -154,6 +156,7 @@ func (f *fakeFleet) start(t *testing.T) *httptest.Server {
 		w.Header().Set("Content-Type", "application/json")
 
 		switch {
+		case serveFleetVersion(w, r, f.version):
 		case r.URL.Path == "/api/v1/fleet/fleets" && r.Method == http.MethodPost:
 			var req map[string]any
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

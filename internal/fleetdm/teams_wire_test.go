@@ -62,7 +62,7 @@ func captureUpdateTeamBody(t *testing.T, req UpdateTeamRequest) string {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-key"})
+	client, err := NewClient(ClientConfig{pinVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-key"})
 	if err != nil {
 		t.Fatalf("failed to create client: %v", err)
 	}
@@ -586,7 +586,7 @@ func TestGetTeam_Fleet492DiskEncryptionResponse(t *testing.T) {
 			_, _ = io.WriteString(w, raw)
 		}))
 		defer server.Close()
-		client, err := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test-key"})
+		client, err := NewClient(ClientConfig{pinVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test-key"})
 		if err != nil {
 			t.Fatalf("failed to create client: %v", err)
 		}

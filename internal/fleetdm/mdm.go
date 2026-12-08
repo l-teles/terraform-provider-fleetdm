@@ -268,7 +268,15 @@ func (c *Client) CreateConfigProfile(ctx context.Context, req *CreateConfigProfi
 		fields["team_id"] = []string{strconv.Itoa(*req.TeamID)}
 	}
 	if len(req.Labels) > 0 {
-		fields["labels"] = req.Labels
+		// Labels is the deprecated name of LabelsIncludeAll, and Fleet 5 removed it.
+		if len(req.LabelsIncludeAll) > 0 {
+			return nil, fmt.Errorf("set either Labels or LabelsIncludeAll on a configuration profile, not both")
+		}
+		if c.isFleet5(ctx) {
+			fields["labels_include_all"] = req.Labels
+		} else {
+			fields["labels"] = req.Labels
+		}
 	}
 	if len(req.LabelsIncludeAll) > 0 {
 		fields["labels_include_all"] = req.LabelsIncludeAll
@@ -598,7 +606,7 @@ type UpdateSetupExperienceRequest struct {
 func (c *Client) GetSetupExperience(ctx context.Context, teamID int) (*SetupExperience, error) {
 	if teamID == 0 {
 		var response setupExperienceMDMHolder
-		if err := c.Get(ctx, "/config", nil, &response); err != nil {
+		if err := c.getCompat(ctx, "/config", nil, &response); err != nil {
 			return nil, fmt.Errorf("failed to get setup experience for no team: %w", err)
 		}
 		settings := response.settings()
@@ -609,7 +617,7 @@ func (c *Client) GetSetupExperience(ctx context.Context, teamID int) (*SetupExpe
 	}
 
 	var response getTeamSetupExperienceResponse
-	if err := c.Get(ctx, fmt.Sprintf("/fleets/%d", teamID), nil, &response); err != nil {
+	if err := c.getCompat(ctx, fmt.Sprintf("/fleets/%d", teamID), nil, &response); err != nil {
 		return nil, fmt.Errorf("failed to get setup experience for team %d: %w", teamID, err)
 	}
 	settings := response.settings()
@@ -621,5 +629,5 @@ func (c *Client) GetSetupExperience(ctx context.Context, teamID int) (*SetupExpe
 
 // UpdateSetupExperience updates setup experience settings for a team.
 func (c *Client) UpdateSetupExperience(ctx context.Context, req *UpdateSetupExperienceRequest) error {
-	return c.Patch(ctx, "/setup_experience", req, nil)
+	return c.patchCompat(ctx, "/setup_experience", req, nil)
 }

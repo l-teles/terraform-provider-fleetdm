@@ -43,6 +43,48 @@ type SoftwareTitle struct {
 	AITool *bool `json:"ai_tool,omitempty"`
 }
 
+// UnmarshalJSON fills SoftwarePackage and AppStoreApp on Fleet 5, which
+// removed both objects in favour of the "packages" and "app_store_apps"
+// lists. Fleet 4 set each object to the first-added entry of its list, so the
+// first entry stands in for it; a response that still has the object keeps it.
+func (t *SoftwareTitle) UnmarshalJSON(data []byte) error {
+	type plain SoftwareTitle
+	var wire struct {
+		plain
+		Packages     []json.RawMessage `json:"packages"`
+		AppStoreApps []json.RawMessage `json:"app_store_apps"`
+	}
+	if err := json.Unmarshal(data, &wire); err != nil {
+		return err
+	}
+	*t = SoftwareTitle(wire.plain)
+	if t.SoftwarePackage == nil && len(wire.Packages) > 0 {
+		var pkg SoftwarePackageInfo
+		if err := json.Unmarshal(wire.Packages[0], &pkg); err != nil {
+			return fmt.Errorf("decoding software title packages: %w", err)
+		}
+		t.SoftwarePackage = &pkg
+	}
+	if t.AppStoreApp == nil && len(wire.AppStoreApps) > 0 {
+		// Fleet 5 entries name the latest version "version" and use "name"
+		// for the version's display name; the app's name is the title's.
+		var app struct {
+			AppStoreAppInfo
+			Version string `json:"version"`
+		}
+		if err := json.Unmarshal(wire.AppStoreApps[0], &app); err != nil {
+			return fmt.Errorf("decoding software title app_store_apps: %w", err)
+		}
+		info := app.AppStoreAppInfo
+		if info.LatestVersion == "" {
+			info.LatestVersion = app.Version
+		}
+		info.Name = t.Name
+		t.AppStoreApp = &info
+	}
+	return nil
+}
+
 // AutomaticInstallPolicyRef points at a Fleet policy that auto-installs a
 // software title on hosts that fail the policy. Returned as part of
 // software_package.automatic_install_policies / app_store_app's policies
