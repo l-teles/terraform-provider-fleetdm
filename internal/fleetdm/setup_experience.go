@@ -49,9 +49,9 @@ type setSetupExperienceSoftwareRequest struct {
 // teamID = nil means the "Unassigned" team scope (Fleet's default when no
 // team_id query param is provided).
 func (c *Client) GetSetupExperienceSoftware(ctx context.Context, teamID *int, platform string) ([]int, error) {
-	params := map[string]string{}
-	if teamID != nil {
-		params["team_id"] = strconv.Itoa(*teamID)
+	params, err := c.fleetQueryParams(ctx, map[string]string{}, teamID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list setup-experience software: %w", err)
 	}
 	if platform != "" {
 		params["platform"] = platform
@@ -81,7 +81,11 @@ func (c *Client) putSetupExperienceSoftware(ctx context.Context, teamID *int, pl
 	// would invite SAST findings for "string-built URL with user input".
 	q := url.Values{}
 	if teamID != nil {
-		q.Set("team_id", strconv.Itoa(*teamID))
+		key, err := c.fleetIDKey(ctx)
+		if err != nil {
+			return fmt.Errorf("failed to put setup-experience software: %w", err)
+		}
+		q.Set(key, strconv.Itoa(*teamID))
 	}
 	if platform != "" {
 		q.Set("platform", platform)

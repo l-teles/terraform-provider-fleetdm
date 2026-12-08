@@ -275,7 +275,7 @@ type EnrollSecretSpec struct {
 // GetAppConfig retrieves the Fleet application configuration
 func (c *Client) GetAppConfig(ctx context.Context) (*AppConfig, error) {
 	var config AppConfig
-	err := c.Get(ctx, "/config", nil, &config)
+	err := c.getCompat(ctx, "/config", nil, &config)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get app config: %w", err)
 	}
@@ -406,7 +406,7 @@ type IntegrationsUpdate struct {
 // UpdateAppConfig modifies the Fleet application configuration
 func (c *Client) UpdateAppConfig(ctx context.Context, config *UpdateAppConfigRequest) (*AppConfig, error) {
 	var result AppConfig
-	err := c.Patch(ctx, "/config", config, &result)
+	err := c.patchCompat(ctx, "/config", config, &result)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update app config: %w", err)
 	}

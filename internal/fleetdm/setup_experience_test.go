@@ -32,7 +32,7 @@ func TestClient_GetSetupExperienceSoftware(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test", VerifyTLS: false})
 	teamID := 5
 	ids, err := client.GetSetupExperienceSoftware(context.Background(), &teamID, "darwin")
 	if err != nil {
@@ -86,7 +86,7 @@ func TestClient_SetSetupExperienceSoftwareInclude_RMW(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test", VerifyTLS: false})
 	teamID := 1
 
 	// Two concurrent Include calls on the same (team, platform) — the
@@ -151,7 +151,7 @@ func TestClient_SetSetupExperienceSoftwareExclude(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test", VerifyTLS: false})
 	teamID := 1
 
 	if err := client.SetSetupExperienceSoftwareExclude(context.Background(), &teamID, "darwin", 42); err != nil {
@@ -229,7 +229,7 @@ func TestClient_SetSetupExperienceSoftwareExclude_FiltersStale(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test", VerifyTLS: false})
 	teamID := 1
 
 	if err := client.SetSetupExperienceSoftwareExclude(context.Background(), &teamID, "darwin", targetID); err != nil {
@@ -302,7 +302,7 @@ func TestClient_SetSetupExperienceSoftwareInclude_FiltersStale(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, _ := NewClient(ClientConfig{ServerAddress: server.URL, APIKey: "test", VerifyTLS: false})
+	client, _ := NewClient(ClientConfig{ServerVersion: "4.95.0", ServerAddress: server.URL, APIKey: "test", VerifyTLS: false})
 	teamID := 1
 
 	if err := client.SetSetupExperienceSoftwareInclude(context.Background(), &teamID, "darwin", newID); err != nil {

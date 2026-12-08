@@ -266,7 +266,7 @@ func (c *Client) ListTeams(ctx context.Context, page, perPage int) ([]Team, erro
 	}
 
 	var response ListTeamsResponse
-	err := c.Get(ctx, "/fleets", params, &response)
+	err := c.getCompat(ctx, "/fleets", params, &response)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list fleets: %w", err)
 	}
@@ -277,7 +277,7 @@ func (c *Client) ListTeams(ctx context.Context, page, perPage int) ([]Team, erro
 // GetTeam retrieves a fleet by ID.
 func (c *Client) GetTeam(ctx context.Context, teamID int64) (*Team, error) {
 	var response GetTeamResponse
-	err := c.Get(ctx, fmt.Sprintf("/fleets/%d", teamID), nil, &response)
+	err := c.getCompat(ctx, fmt.Sprintf("/fleets/%d", teamID), nil, &response)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get fleet %d: %w", teamID, err)
 	}
@@ -288,7 +288,7 @@ func (c *Client) GetTeam(ctx context.Context, teamID int64) (*Team, error) {
 // CreateTeam creates a new fleet.
 func (c *Client) CreateTeam(ctx context.Context, req CreateTeamRequest) (*Team, error) {
 	var response GetTeamResponse
-	err := c.Post(ctx, "/fleets", req, &response)
+	err := c.postReadCompat(ctx, "/fleets", req, &response)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create fleet: %w", err)
 	}
@@ -299,7 +299,7 @@ func (c *Client) CreateTeam(ctx context.Context, req CreateTeamRequest) (*Team, 
 // UpdateTeam updates an existing fleet.
 func (c *Client) UpdateTeam(ctx context.Context, teamID int64, req UpdateTeamRequest) (*Team, error) {
 	var response GetTeamResponse
-	err := c.Patch(ctx, fmt.Sprintf("/fleets/%d", teamID), req, &response)
+	err := c.patchCompat(ctx, fmt.Sprintf("/fleets/%d", teamID), req, &response)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update fleet %d: %w", teamID, err)
 	}
@@ -321,7 +321,7 @@ func (c *Client) DeleteTeam(ctx context.Context, teamID int64) error {
 // the dedicated endpoint (PATCH /fleets/{id} ignores agent_options).
 func (c *Client) ModifyTeamAgentOptions(ctx context.Context, teamID int64, options json.RawMessage) (*Team, error) {
 	var response GetTeamResponse
-	err := c.Post(ctx, fmt.Sprintf("/fleets/%d/agent_options", teamID), options, &response)
+	err := c.postReadCompat(ctx, fmt.Sprintf("/fleets/%d/agent_options", teamID), options, &response)
 	if err != nil {
 		return nil, fmt.Errorf("failed to modify fleet %d agent options: %w", teamID, err)
 	}
