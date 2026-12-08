@@ -44,19 +44,15 @@ func recordingServer(t *testing.T, version, respond string) (*Client, *[]recorde
 		}
 		rec := recordedRequest{Method: r.Method, Path: r.URL.Path, Query: r.URL.Query()}
 		mediaType, params, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		switch {
-		case mediaType == "multipart/form-data":
+		if mediaType == "multipart/form-data" {
 			form, err := multipart.NewReader(r.Body, params["boundary"]).ReadForm(1 << 20)
 			if err != nil {
 				t.Errorf("reading form: %v", err)
 			} else {
 				rec.Form = form.Value
 			}
-		default:
-			body, _ := io.ReadAll(r.Body)
-			if len(body) > 0 {
-				_ = json.Unmarshal(body, &rec.JSON)
-			}
+		} else if body, _ := io.ReadAll(r.Body); len(body) > 0 {
+			_ = json.Unmarshal(body, &rec.JSON)
 		}
 		reqs = append(reqs, rec)
 		_, _ = w.Write([]byte(respond))
@@ -68,7 +64,6 @@ func recordingServer(t *testing.T, version, respond string) (*Client, *[]recorde
 	}
 	return client, &reqs, &versionCalls
 }
-
 
 func TestFleetKey_queryParam(t *testing.T) {
 	for version, want := range map[string]string{"4.95.0": "team_id", "5.0.0": "fleet_id"} {

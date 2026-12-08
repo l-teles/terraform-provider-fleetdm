@@ -9,19 +9,19 @@ import (
 
 // User represents a FleetDM user.
 type User struct {
-	ID                 int64      `json:"id"`
-	Name               string     `json:"name"`
-	Email              string     `json:"email"`
-	Password           string     `json:"password,omitempty"`
-	GlobalRole         *string    `json:"global_role"`
-	Enabled            bool       `json:"enabled,omitempty"`
-	ForcePasswordReset bool       `json:"force_password_reset,omitempty"`
-	GravatarURL        string     `json:"gravatar_url,omitempty"`
-	SSOEnabled         bool       `json:"sso_enabled,omitempty"`
-	MFAEnabled         bool       `json:"mfa_enabled,omitempty"`
-	APIOnly            bool       `json:"api_only,omitempty"`
-	CreatedAt          string     `json:"created_at,omitempty"`
-	UpdatedAt          string     `json:"updated_at,omitempty"`
+	ID                 int64   `json:"id"`
+	Name               string  `json:"name"`
+	Email              string  `json:"email"`
+	Password           string  `json:"password,omitempty"`
+	GlobalRole         *string `json:"global_role"`
+	Enabled            bool    `json:"enabled,omitempty"`
+	ForcePasswordReset bool    `json:"force_password_reset,omitempty"`
+	GravatarURL        string  `json:"gravatar_url,omitempty"`
+	SSOEnabled         bool    `json:"sso_enabled,omitempty"`
+	MFAEnabled         bool    `json:"mfa_enabled,omitempty"`
+	APIOnly            bool    `json:"api_only,omitempty"`
+	CreatedAt          string  `json:"created_at,omitempty"`
+	UpdatedAt          string  `json:"updated_at,omitempty"`
 	// Teams is the user's fleet roles, "fleets" in Fleet 5 responses and
 	// "teams" before.
 	Teams []UserTeam `json:"teams,omitempty"`
