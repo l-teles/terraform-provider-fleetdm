@@ -82,6 +82,9 @@ install_fleetctl() {
 echo "Installing fleetctl ${FLEETCTL_VERSION}..." >&2
 install_fleetctl "$FLEETCTL_VERSION"
 export PATH="${FLEETCTL_INSTALL_DIR}:$PATH"
+# Keep the test token in a config of its own, so a local run never rewrites
+# the user's ~/.fleet/config.
+export CONFIG="${FLEETCTL_INSTALL_DIR}/config"
 
 # ---------------------------------------------------------------------------
 # 2. Configure fleetctl with server address and API token
