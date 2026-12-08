@@ -19,6 +19,7 @@ func testAccSoftwareFleetMaintainedAppConfig(serverURL string) string {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -65,6 +66,7 @@ func TestAccSoftwareFleetMaintainedAppResource_wrongTypeOnImport(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "imp" {
@@ -108,6 +110,7 @@ func TestAccSoftwareFleetMaintainedAppResource_importBackfillsCatalogID(t *testi
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "imp" {
@@ -165,6 +168,7 @@ func TestAccSoftwareFleetMaintainedAppResource_labelLifecycle(t *testing.T) {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -412,6 +416,7 @@ func TestAccSoftwareFleetMaintainedAppResource_omittedScriptSurvivesUnrelatedUpd
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -486,6 +491,7 @@ func TestAccSoftwareFleetMaintainedAppResource_declaredScriptEmptiedIsDetected(t
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -542,6 +548,7 @@ func TestAccSoftwareFleetMaintainedAppResource_declaredScriptIsManaged(t *testin
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -609,6 +616,7 @@ func TestAccSoftwareFleetMaintainedAppResource_scriptOwnershipHandedBack(t *test
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -703,6 +711,7 @@ func TestAccSoftwareFleetMaintainedAppResource_installDuringSetupLifecycle(t *te
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -799,6 +808,7 @@ func TestAccSoftwareFleetMaintainedAppResource_automaticInstallPolicyOnCreate(t 
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -846,6 +856,7 @@ func TestAccSoftwareFleetMaintainedAppResource_attachedPolicyDoesNotForceReplace
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -904,6 +915,7 @@ func TestAccSoftwareFleetMaintainedAppResource_displayNameAndCategoriesLifecycle
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -971,6 +983,7 @@ func TestAccSoftwareFleetMaintainedAppResource_labelsIncludeAllLifecycle(t *test
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -1041,6 +1054,7 @@ func testAccFMAPinnedVersionConfig(serverURL, extra string) string {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -1159,6 +1173,7 @@ func TestAccSoftwareFleetMaintainedAppResource_pinnedVersionOptIn(t *testing.T) 
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -1236,6 +1251,7 @@ func testAccFMAPinnedVersionConfigFor(serverURL string, appID int, extra string)
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -1299,6 +1315,7 @@ func TestAccSoftwareFleetMaintainedAppResource_omittedPreInstallQuerySurvivesUnr
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {
@@ -1369,6 +1386,7 @@ func TestAccSoftwareFleetMaintainedAppResource_declaredPreInstallQueryIsManaged(
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_fleet_maintained_app" "test" {

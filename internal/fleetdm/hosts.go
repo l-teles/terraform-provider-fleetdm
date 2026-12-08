@@ -3,6 +3,7 @@ package fleetdm
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strconv"
 	"time"
 )
@@ -262,11 +263,11 @@ func (c *Client) ListHosts(ctx context.Context, opts ListHostsOptions) ([]Host, 
 	if opts.PolicyResponse != "" {
 		params["policy_response"] = opts.PolicyResponse
 	}
-	if opts.SoftwareID > 0 {
-		params["software_id"] = strconv.Itoa(opts.SoftwareID)
-	}
+	// software_id was a deprecated alias of software_version_id, removed in Fleet 5.
 	if opts.SoftwareVersionID > 0 {
 		params["software_version_id"] = strconv.Itoa(opts.SoftwareVersionID)
+	} else if opts.SoftwareID > 0 {
+		params["software_version_id"] = strconv.Itoa(opts.SoftwareID)
 	}
 	if opts.SoftwareTitleID > 0 {
 		params["software_title_id"] = strconv.Itoa(opts.SoftwareTitleID)
@@ -293,7 +294,8 @@ func (c *Client) ListHosts(ctx context.Context, opts ListHostsOptions) ([]Host, 
 		params["macos_settings_disk_encryption"] = opts.MacOSSettingsDiskEncryption
 	}
 	if opts.BootstrapPackage != "" {
-		params["bootstrap_package"] = opts.BootstrapPackage
+		// Fleet 4.95 accepts both names; Fleet 5 only macos_bootstrap_package.
+		params["macos_bootstrap_package"] = opts.BootstrapPackage
 	}
 	if opts.MacOSSetupAssistant != "" {
 		params["macos_setup_assistant"] = opts.MacOSSetupAssistant
@@ -334,13 +336,23 @@ func (c *Client) GetHost(ctx context.Context, id int) (*Host, error) {
 	return &response.Host, nil
 }
 
-// GetHostByIdentifier returns a host by identifier (hostname, UUID, or serial number).
+// GetHostByIdentifier returns a host by identifier (hostname, UUID, or serial
+// number). Fleet 5 removed /hosts/identifier/{identifier}; its
+// /hosts/{id} takes an identifier too, trying it as a host ID first.
 func (c *Client) GetHostByIdentifier(ctx context.Context, identifier string) (*Host, error) {
 	var response struct {
 		Host Host `json:"host"`
 	}
 
-	err := c.Get(ctx, fmt.Sprintf("/hosts/identifier/%s", identifier), nil, &response)
+	five, err := c.isFleet5(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get host by identifier %q: %w", identifier, err)
+	}
+	endpoint := fmt.Sprintf("/hosts/identifier/%s", identifier)
+	if five {
+		endpoint = "/hosts/" + url.PathEscape(identifier)
+	}
+	err = c.Get(ctx, endpoint, nil, &response)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get host by identifier %q: %w", identifier, err)
 	}

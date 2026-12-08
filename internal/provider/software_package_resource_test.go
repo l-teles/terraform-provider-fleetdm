@@ -212,6 +212,7 @@ func testAccSoftwarePackageResourceConfig_vpp(serverURL string) string {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "vpp_test" {
@@ -228,6 +229,7 @@ func testAccSoftwarePackageResourceConfig_fleet_maintained(serverURL string) str
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "fma_test" {
@@ -576,6 +578,7 @@ func testAccSoftwarePackageResourceConfig_s3(fleetURL, s3URL string) string {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "s3_test" {
@@ -596,6 +599,7 @@ func testAccSoftwarePackageResourceConfig_s3WithExpected(fleetURL, s3URL, expect
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "s3_test" {
@@ -821,6 +825,7 @@ func TestAccSoftwarePackageResource_s3_expectedSHA_malformed(t *testing.T) {
 provider "fleetdm" {
   server_address = "http://invalid.test"
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "s3_test" {
@@ -843,6 +848,7 @@ func testAccSoftwarePackageResourceConfig(serverURL, pkgPath string) string {
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "test" {
@@ -937,6 +943,7 @@ func testAccSoftwarePackageResourceConfig_team(serverURL, pkgPath string, teamID
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "test" {
@@ -1132,6 +1139,7 @@ func testAccSoftwarePackageResourceConfig_metadata(serverURL, pkgPath string, se
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "test" {
@@ -1601,6 +1609,7 @@ func testAccSoftwarePackageResourceConfig_labels(serverURL, pkgPath, labelBlock 
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "test" {
@@ -1939,6 +1948,7 @@ func TestAccSoftwarePackageResource_typeAwareAutomaticInstall_package(t *testing
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "test" {
@@ -1985,6 +1995,7 @@ func TestAccSoftwarePackageResource_typeAwareAutomaticInstall_vpp(t *testing.T) 
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "test" {
@@ -2031,6 +2042,7 @@ func TestAccSoftwarePackageResource_typeAwareAutomaticInstall_fleetMaintained(t 
 provider "fleetdm" {
   server_address = %[1]q
   api_key        = "test-token"
+  server_version = "4.95.0"
 }
 
 resource "fleetdm_software_package" "test" {

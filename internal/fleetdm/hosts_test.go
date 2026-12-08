@@ -73,7 +73,7 @@ func TestListHosts(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{
+	client, err := NewClient(ClientConfig{ServerVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-token",
 		VerifyTLS:     true,
@@ -226,7 +226,7 @@ func TestGetHostByIdentifier(t *testing.T) {
 	}))
 	defer server.Close()
 
-	client, err := NewClient(ClientConfig{
+	client, err := NewClient(ClientConfig{ServerVersion: "4.95.0",
 		ServerAddress: server.URL,
 		APIKey:        "test-token",
 		VerifyTLS:     true,

@@ -245,3 +245,57 @@ func TestListVPPTokens_495Shape(t *testing.T) {
 		t.Errorf("unassigned token must decode as nil teams: %#v", tokens[2].Teams)
 	}
 }
+
+func TestABMToken_decodesDefaultFleets(t *testing.T) {
+	cases := map[string]string{
+		// Fleet 5 sends only the fleet objects.
+		"fleet5": `{"id":1,"macos_fleet":{"name":"Workstations","fleet_id":7},"ios_fleet":{"name":"Unassigned","fleet_id":0},"ipados_fleet":{"name":"Tablets","fleet_id":9}}`,
+		// Fleet 4 sends the team objects (and, from 4.90, a fleet copy).
+		"fleet4": `{"id":1,"macos_team":{"name":"Workstations","team_id":7},"ios_team":{"name":"Unassigned","team_id":0},"ipados_team":{"name":"Tablets","team_id":9}}`,
+	}
+	for name, body := range cases {
+		var tok ABMToken
+		if err := json.Unmarshal([]byte(body), &tok); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if tok.ID != 1 || tok.MacOSTeamID == nil || *tok.MacOSTeamID != 7 || tok.MacOSTeamName != "Workstations" ||
+			tok.IOSTeamID == nil || *tok.IOSTeamID != 0 || tok.IOSTeamName != "Unassigned" ||
+			tok.IPadOSTeamID == nil || *tok.IPadOSTeamID != 9 || tok.IPadOSTeamName != "Tablets" {
+			t.Errorf("%s: decoded %+v", name, tok)
+		}
+	}
+
+	var none ABMToken
+	if err := json.Unmarshal([]byte(`{"id":2}`), &none); err != nil {
+		t.Fatal(err)
+	}
+	if none.MacOSTeamID != nil || none.MacOSTeamName != "" {
+		t.Errorf("a token without default fleets must decode them as unset, got %+v", none)
+	}
+}
+
+func TestVPPToken_decodesFleets(t *testing.T) {
+	var toks []VPPToken
+	body := `[
+		{"id":1,"fleets":[{"fleet_id":0,"name":"Unassigned"},{"fleet_id":7,"name":"Workstations"}]},
+		{"id":2,"teams":[{"team_id":7,"name":"Workstations"}]},
+		{"id":3,"fleets":[]},
+		{"id":4,"fleets":null},
+		{"id":5}
+	]`
+	if err := json.Unmarshal([]byte(body), &toks); err != nil {
+		t.Fatal(err)
+	}
+	if got := toks[0].Teams; len(got) != 2 || got[0].ID != 0 || got[0].Name != "Unassigned" || got[1].ID != 7 {
+		t.Errorf("Fleet 5 fleets: %+v", got)
+	}
+	if got := toks[1].Teams; len(got) != 1 || got[0].ID != 7 {
+		t.Errorf("Fleet 4 teams: %+v", got)
+	}
+	if toks[2].Teams == nil || len(toks[2].Teams) != 0 {
+		t.Errorf("[] (all fleets) must stay an empty, non-nil list: %#v", toks[2].Teams)
+	}
+	if toks[3].Teams != nil || toks[4].Teams != nil {
+		t.Errorf("null or absent (no fleet) must stay nil: %#v %#v", toks[3].Teams, toks[4].Teams)
+	}
+}

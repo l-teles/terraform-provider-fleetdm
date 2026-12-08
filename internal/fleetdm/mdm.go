@@ -267,11 +267,12 @@ func (c *Client) CreateConfigProfile(ctx context.Context, req *CreateConfigProfi
 	if req.TeamID != nil {
 		fields["team_id"] = []string{strconv.Itoa(*req.TeamID)}
 	}
-	if len(req.Labels) > 0 {
-		fields["labels"] = req.Labels
-	}
+	// Fleet 5 removed the deprecated "labels" field; labels_include_all is
+	// its equivalent on every supported version.
 	if len(req.LabelsIncludeAll) > 0 {
 		fields["labels_include_all"] = req.LabelsIncludeAll
+	} else if len(req.Labels) > 0 {
+		fields["labels_include_all"] = req.Labels
 	}
 	if len(req.LabelsIncludeAny) > 0 {
 		fields["labels_include_any"] = req.LabelsIncludeAny
