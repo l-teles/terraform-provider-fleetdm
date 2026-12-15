@@ -143,7 +143,7 @@ Give an exact version Apple still publishes (for example `26.6.1`, not `26.6`) t
 - `name_template` (String) Template Fleet uses to name the fleet's MDM-enrolled hosts, for example `$FLEET_VAR_HOST_HARDWARE_SERIAL`. Set to `""` to clear it.
 - `windows_require_bitlocker_pin` (Boolean, Deprecated) Whether a BitLocker PIN is required before Fleet considers a Windows host compliant. **Deprecated:** use `windows_settings.require_bitlocker_pin`, which Fleet 4.92 made the canonical key. Conflicts with it.
 - `windows_settings` (Attributes) Windows-specific MDM settings for this fleet. Configuration profiles are deliberately not exposed here; use the `fleetdm_configuration_profile` resource. Requires Fleet 4.91.0 or later; `enable_disk_encryption` and `require_bitlocker_pin` require Fleet 4.92.0 or later. Fleet only accepts a disk encryption change while Apple or Windows MDM is turned on, and enabling one needs the Fleet server private key to be configured. Conflicts with the deprecated top-level enable_disk_encryption. (see [below for nested schema](#nestedatt--mdm--windows_settings))
-- `windows_updates` (Attributes) Windows update enforcement for this fleet. Set both attributes to `0` to clear it. (see [below for nested schema](#nestedatt--mdm--windows_updates))
+- `windows_updates` (Attributes) Windows update enforcement for this fleet. Leave both attributes out (`windows_updates = {}`) to clear it; `0` is a valid deadline that forces updates and restarts immediately. Omitting the block leaves the setting unmanaged. (see [below for nested schema](#nestedatt--mdm--windows_updates))
 
 <a id="nestedatt--mdm--ios_updates"></a>
 ### Nested Schema for `mdm.ios_updates`

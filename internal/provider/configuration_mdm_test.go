@@ -241,10 +241,7 @@ func TestAccConfigurationResource_mdmSharedSettings(t *testing.T) {
       minimum_version = ""
       deadline        = ""
     }
-    windows_updates = {
-      deadline_days     = 0
-      grace_period_days = 0
-    }
+    windows_updates = {}
     macos_settings = { enable_escrow_disk_encryption_key = false }
     linux_settings = { enable_escrow_disk_encryption_key = false }
   }`, macOSVersion)
@@ -270,7 +267,8 @@ func TestAccConfigurationResource_mdmSharedSettings(t *testing.T) {
 					resource.TestCheckResourceAttr(attr, "mdm.macos_updates.minimum_version", macOSVersion),
 					resource.TestCheckNoResourceAttr(attr, "mdm.macos_updates.deadline_days"),
 					resource.TestCheckResourceAttr(attr, "mdm.ios_updates.minimum_version", ""),
-					resource.TestCheckResourceAttr(attr, "mdm.windows_updates.deadline_days", "0"),
+					resource.TestCheckNoResourceAttr(attr, "mdm.windows_updates.deadline_days"),
+					checkGlobalMDMInFleet("windows_updates", `{"deadline_days":null,"grace_period_days":null}`),
 				),
 			},
 			{Config: configurationMDMConfig(exact), PlanOnly: true},

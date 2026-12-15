@@ -744,10 +744,7 @@ func refreshMDM(m *fleetMDMModel, api *fleetdm.TeamMDMSettings) {
 	refreshAppleOSUpdates(m.IOSUpdates, api.IOSUpdates)
 	refreshAppleOSUpdates(m.IPadOSUpdates, api.IPadOSUpdates)
 
-	if w, a := m.WindowsUpdates, api.WindowsUpdates; w != nil && a != nil {
-		w.DeadlineDays = refreshOptionalInt64Ptr(w.DeadlineDays, a.DeadlineDays)
-		w.GracePeriodDays = refreshOptionalInt64Ptr(w.GracePeriodDays, a.GracePeriodDays)
-	}
+	refreshWindowsUpdates(m.WindowsUpdates, api.WindowsUpdates)
 }
 
 // refreshEchoedBool refreshes an opt-in attribute that Fleet always echoes once

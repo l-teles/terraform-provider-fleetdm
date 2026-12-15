@@ -237,11 +237,18 @@ func TestUpdateTeamRequest_WireFormat_OmitsUnsetFields(t *testing.T) {
 			req: base(&TeamMDMSettings{WindowsUpdates: &WindowsUpdates{
 				DeadlineDays: new(int64(7)),
 			}}),
-			want: `{"name":"t","description":"d","mdm":{"windows_updates":{"deadline_days":7}}}`,
+			want: `{"name":"t","description":"d","mdm":{"windows_updates":{"deadline_days":7,"grace_period_days":null}}}`,
 		},
 		{
-			// Zero is a meaningful value here (it is how the setting is
-			// cleared), so it must survive serialisation.
+			// Fleet clears enforcement only on an explicit null for both
+			// fields; an empty object would change nothing.
+			name: "windows_updates clear sends explicit nulls",
+			req:  base(&TeamMDMSettings{WindowsUpdates: &WindowsUpdates{}}),
+			want: `{"name":"t","description":"d","mdm":{"windows_updates":{"deadline_days":null,"grace_period_days":null}}}`,
+		},
+		{
+			// Zero is a real deadline (updates forced immediately), so it must
+			// survive serialisation and stay distinct from null.
 			name: "windows_updates zero values are sent, not omitted",
 			req: base(&TeamMDMSettings{WindowsUpdates: &WindowsUpdates{
 				DeadlineDays:    new(int64(0)),
