@@ -2,8 +2,10 @@ package provider
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 
@@ -21,8 +23,8 @@ type installerPlanFields struct {
 }
 
 // planInstallerSource resolves package_sha256 at plan time and, when the
-// binary will change (or can't be resolved yet), marks the attributes Fleet
-// re-derives from it as unknown so the apply result matches the plan.
+// binary will change (or its source is only known at apply), marks the
+// attributes Fleet re-derives from it as unknown so apply matches the plan.
 func planInstallerSource(ctx context.Context, model packageSource, f installerPlanFields) diag.Diagnostics {
 	var diags diag.Diagnostics
 
@@ -36,18 +38,28 @@ func planInstallerSource(ctx context.Context, model packageSource, f installerPl
 		return diags
 	}
 
+	pinned := !f.ConfigSHA256.IsNull() && !f.ConfigSHA256.IsUnknown()
+	if pinned && resolved && sha != f.ConfigSHA256.ValueString() {
+		diags.AddAttributeError(path.Root("package_sha256"), "package_sha256 does not match the package source",
+			fmt.Sprintf("The configured package_sha256 is %s but the package source hashes to %s. Update or remove package_sha256.",
+				f.ConfigSHA256.ValueString(), sha))
+		return diags
+	}
+
 	plannedSHA := f.ConfigSHA256
-	if plannedSHA.IsNull() || plannedSHA.IsUnknown() {
-		switch {
-		case resolved:
-			plannedSHA = types.StringValue(sha)
-		case f.HasState:
-			plannedSHA = types.StringUnknown()
-		default:
-			// Create: leave the framework's unknown in place.
-			return diags
-		}
+	switch {
+	case pinned:
+	case resolved:
+		plannedSHA = types.StringValue(sha)
 		*f.SHA256 = plannedSHA
+	case f.HasState && sourceUnknown(ctx, model):
+		// The source is only known at apply, so the binary may change.
+		plannedSHA = types.StringUnknown()
+		*f.SHA256 = plannedSHA
+	default:
+		// Nothing to compare (no source, missing local file, failed plan-time
+		// download): keep state's values rather than plan a perpetual diff.
+		return diags
 	}
 
 	if !f.HasState || plannedSHA.Equal(f.StateSHA256) {
@@ -68,8 +80,8 @@ func resolvePlanSHA(ctx context.Context, model packageSource) (string, bool, dia
 	var diags diag.Diagnostics
 
 	sha, _, requiresDownload, d := resolveRemoteSHA(ctx, model, true)
-	path := model.PackagePathField()
-	hasLocalPath := !path.IsNull() && !path.IsUnknown() && path.ValueString() != ""
+	pkgPath := model.PackagePathField()
+	hasLocalPath := !pkgPath.IsNull() && !pkgPath.IsUnknown() && pkgPath.ValueString() != ""
 	if d.HasError() && hasLocalPath {
 		for _, e := range d.Errors() {
 			diags.AddWarning(e.Summary(), e.Detail())

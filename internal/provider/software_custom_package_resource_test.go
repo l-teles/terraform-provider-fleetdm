@@ -1651,3 +1651,93 @@ resource "fleetdm_software_custom_package" "s3" {
 		},
 	})
 }
+
+// unchangedPackageServer is a fake Fleet whose stored binary is always PKG-V1.
+func unchangedPackageServer() *httptest.Server {
+	sha := hex.EncodeToString(sumOf([]byte("PKG-V1")))
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/api/v1/fleet/software/package" && r.Method == http.MethodPost:
+			_ = json.NewEncoder(w).Encode(map[string]any{"software_package": map[string]any{"title_id": 42, "team_id": 0}})
+		case r.URL.Path == "/api/v1/fleet/software/titles/42/package" && r.Method == http.MethodPatch:
+			_ = json.NewEncoder(w).Encode(map[string]any{})
+		case r.URL.Path == "/api/v1/fleet/software/titles/42" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{"software_title": map[string]any{
+				"id": 42, "name": "App", "source": "pkg",
+				"software_package": map[string]any{"title_id": 42, "platform": "darwin", "version": "1.0.0", "hash_sha256": sha},
+				"versions":         []map[string]any{{"id": 1, "version": "1.0.0"}},
+			}})
+		case r.URL.Path == "/api/v1/fleet/software/titles/42/available_for_install" && r.Method == http.MethodDelete:
+			w.WriteHeader(http.StatusNoContent)
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+}
+
+func unchangedPackageConfig(url, src string) string {
+	return fmt.Sprintf(`
+provider "fleetdm" {
+  server_address = %q
+  api_key        = "test-token"
+  server_version = "4.95.0"
+}
+
+resource "fleetdm_software_custom_package" "test" {
+  %s
+  install_script = "echo install"
+}
+`, url, src)
+}
+
+// TestAccSoftwareCustomPackageResource_unresolvedSHANoDiff guards against a
+// perpetual diff when the SHA can't be resolved at plan time: no source in
+// config, or the local file missing on the machine running plan.
+func TestAccSoftwareCustomPackageResource_unresolvedSHANoDiff(t *testing.T) {
+	pkgPath := filepath.Join(t.TempDir(), "app.pkg")
+	if err := os.WriteFile(pkgPath, []byte("PKG-V1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	server := unchangedPackageServer()
+	defer server.Close()
+
+	withPath := unchangedPackageConfig(server.URL, fmt.Sprintf("package_path = %q", pkgPath))
+	noSource := unchangedPackageConfig(server.URL, `filename = "app.pkg"`)
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: withPath},
+			{PreConfig: func() { _ = os.Remove(pkgPath) }, Config: withPath, PlanOnly: true},
+			{Config: noSource, PlanOnly: true, ExpectNonEmptyPlan: true},
+			{Config: noSource},
+			{Config: noSource, PlanOnly: true},
+		},
+	})
+}
+
+// TestAccSoftwareCustomPackageResource_pinnedSHAMismatch rejects at plan time
+// a configured package_sha256 that doesn't match the package source.
+func TestAccSoftwareCustomPackageResource_pinnedSHAMismatch(t *testing.T) {
+	pkgPath := filepath.Join(t.TempDir(), "app.pkg")
+	if err := os.WriteFile(pkgPath, []byte("PKG-V1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	server := unchangedPackageServer()
+	defer server.Close()
+
+	src := fmt.Sprintf("package_path = %q\n  package_sha256 = %q", pkgPath, hex.EncodeToString(sumOf([]byte("OTHER"))))
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config:      unchangedPackageConfig(server.URL, src),
+				ExpectError: regexp.MustCompile(`package_sha256 does not match the package source`),
+			},
+		},
+	})
+}
