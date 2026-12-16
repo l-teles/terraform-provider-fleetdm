@@ -2,12 +2,12 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
-	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 
 	"github.com/l-teles/terraform-provider-fleetdm/internal/fleetdm"
 )
@@ -120,24 +120,17 @@ func planDerivedFilename(ctx context.Context, model packageSource, filename *typ
 	*filename = prior
 }
 
-// sourceUnknown reports whether the package path or S3 key is set but not yet
-// known at plan time.
+// sourceUnknown reports whether the package path, or the S3 source as
+// buildS3Source reads it, is set but only known at apply.
 func sourceUnknown(ctx context.Context, model packageSource) bool {
-	if model.PackagePathField().IsUnknown() {
+	if model.PackagePathField().IsUnknown() || model.PackageS3Field().IsUnknown() {
 		return true
 	}
-	pkgS3 := model.PackageS3Field()
-	if pkgS3.IsUnknown() {
-		return true
-	}
-	if pkgS3.IsNull() {
+	if model.PackageS3Field().IsNull() {
 		return false
 	}
-	var s3Cfg packageS3Model
-	if d := pkgS3.As(ctx, &s3Cfg, basetypes.ObjectAsOptions{}); d.HasError() {
-		return false
-	}
-	return s3Cfg.Key.IsUnknown()
+	_, _, err := buildS3Source(ctx, model)
+	return errors.Is(err, errS3SourceUnknown)
 }
 
 // applyReplacedTitle sets the attributes Fleet derives from a freshly
