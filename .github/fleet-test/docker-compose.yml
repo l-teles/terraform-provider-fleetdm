@@ -131,7 +131,7 @@ services:
   # Fleet test-signs-in a made-up user when those settings change, and accepts
   # them once the IdP answers invalid_grant, so this always does that.
   fake-idp:
-    image: python:3.15.2-alpine@sha256:0f9552bb28711333da16915ec146f5e6bb44a7fdac9ced15dc17c2e0206346dd
+    image: python:3.15.2-alpine@sha256:5958ff510401d845cd39ae2c4a56503425026b4a9b344d86df5454918adbee79
     network_mode: "host"
     command:
       - python
