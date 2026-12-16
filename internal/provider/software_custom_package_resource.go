@@ -158,7 +158,8 @@ func (r *softwareCustomPackageResource) Schema(_ context.Context, _ resource.Sch
 	}
 	attrs["package_sha256"] = schema.StringAttribute{
 		Description: "The SHA256 hash of the package in Fleet. Computed at plan time from the local file (package_path) or S3 object " +
-			"(package_s3), or read from Fleet's API. Can be set explicitly to avoid drift on import.",
+			"(package_s3), or read from Fleet's API. " +
+			"Can be set explicitly to avoid drift on import; when the package source can be read at plan time, a value that doesn't match it is rejected. The package file must exist when `terraform plan` runs: a file that only appears or changes after plan fails the apply.",
 		Optional: true,
 		Computed: true,
 		PlanModifiers: []planmodifier.String{
@@ -205,12 +206,9 @@ func (r *softwareCustomPackageResource) ValidateConfig(ctx context.Context, req 
 	}
 }
 
-// ModifyPlan computes package_sha256 at plan time from the package source.
-// For S3 sources this resolves the SHA via HeadObject when possible, falling
-// back to downloading the body only when neither a server-managed checksum
-// nor an x-amz-meta-sha256 header is available. Adapted from the legacy
-// resource's ModifyPlan — the only change is that this resource is always
-// type=package, so the swType gating check is dropped.
+// ModifyPlan computes package_sha256 at plan time from the package source and
+// marks the attributes Fleet derives from the binary as unknown when it changes.
+// See planInstallerSource.
 func (r *softwareCustomPackageResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.Plan.Raw.IsNull() {
 		return
@@ -222,45 +220,31 @@ func (r *softwareCustomPackageResource) ModifyPlan(ctx context.Context, req reso
 		return
 	}
 
-	sha, _, requiresDownload, diags := resolveRemoteSHA(ctx, &plan, true)
-
-	// Local-file errors are emitted as warnings during plan (the file may
-	// not exist yet on this machine even though it will at apply time).
-	// S3 errors stay as errors.
-	hasLocalPath := !plan.PackagePath.IsNull() && !plan.PackagePath.IsUnknown() && plan.PackagePath.ValueString() != ""
-	if diags.HasError() && hasLocalPath {
-		for _, d := range diags.Errors() {
-			resp.Diagnostics.AddWarning(d.Summary(), d.Detail())
-		}
-		return
-	}
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if requiresDownload {
-		_, downloadedSHA, err := readPackageContentForUpload(ctx, &plan)
-		if err != nil {
-			return
-		}
-		sha = downloadedSHA
-	}
-
-	if sha == "" {
-		return
-	}
-
-	var config softwareCustomPackageResourceModel
+	var config, state softwareCustomPackageResourceModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	hasState := !req.State.Raw.IsNull()
+	if hasState {
+		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	}
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if !config.PackageSHA256.IsNull() && !config.PackageSHA256.IsUnknown() {
+
+	resp.Diagnostics.Append(planInstallerSource(ctx, &plan, installerPlanFields{
+		SHA256:         &plan.PackageSHA256,
+		Name:           &plan.Name,
+		Version:        &plan.Version,
+		Platform:       &plan.Platform,
+		Filename:       &plan.Filename,
+		ConfigSHA256:   config.PackageSHA256,
+		ConfigPlatform: config.Platform,
+		ConfigFilename: config.Filename,
+		StateSHA256:    state.PackageSHA256,
+		HasState:       hasState,
+	})...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
-
-	plan.PackageSHA256 = types.StringValue(sha)
 	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
 }
 
@@ -659,6 +643,8 @@ func (r *softwareCustomPackageResource) Update(ctx context.Context, req resource
 	if plan.DisplayName.IsUnknown() {
 		plan.DisplayName = state.DisplayName
 	}
+	carryInstallerFieldsFromState(ctx, &plan, &plan.PackageSHA256, &plan.Name, &plan.Version, &plan.Platform, &plan.Filename,
+		state.PackageSHA256, state.Name, state.Version, state.Platform, state.Filename)
 
 	// Diff install_during_setup against prior state and call the
 	// setup-experience helper accordingly. Skip the API call when the
@@ -768,13 +754,7 @@ func (r *softwareCustomPackageResource) replacePackage(ctx context.Context, titl
 		return false
 	}
 
-	plan.Name = types.StringValue(title.Name)
-	if v := installerVersion(title); v != "" {
-		plan.Version = types.StringValue(v)
-	}
-	if title.SoftwarePackage != nil && title.SoftwarePackage.Platform != "" {
-		plan.Platform = types.StringValue(title.SoftwarePackage.Platform)
-	}
+	applyReplacedTitle(&plan.Name, &plan.Version, &plan.Platform, title)
 	plan.PackageSHA256 = types.StringValue(sha)
 
 	return true

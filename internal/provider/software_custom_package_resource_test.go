@@ -14,12 +14,15 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 
 	"github.com/l-teles/terraform-provider-fleetdm/internal/fleetdm"
 )
@@ -1465,6 +1468,275 @@ resource "fleetdm_software_custom_package" "test" {
 						return nil
 					},
 				),
+			},
+		},
+	})
+}
+
+// TestAccSoftwareCustomPackageResource_binarySwapRefreshesVersion guards the
+// "inconsistent result after apply" on an installer upgrade: when the binary
+// changes, Fleet reports a new version, so the plan must leave it unknown.
+func TestAccSoftwareCustomPackageResource_binarySwapRefreshesVersion(t *testing.T) {
+	tmpDir := t.TempDir()
+	oldPath := filepath.Join(tmpDir, "app-1.0.0.pkg")
+	newPath := filepath.Join(tmpDir, "app-2.0.0.pkg")
+	if err := os.WriteFile(oldPath, []byte("PKG-V1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(newPath, []byte("PKG-V2"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var swapped, selfService atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/api/v1/fleet/software/package" && r.Method == http.MethodPost:
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"software_package": map[string]any{"title_id": 42, "team_id": 0},
+			})
+		case r.URL.Path == "/api/v1/fleet/software/titles/42/package" && r.Method == http.MethodPatch:
+			if err := r.ParseMultipartForm(1 << 20); err == nil {
+				if r.MultipartForm.File["software"] != nil {
+					swapped.Store(true)
+				}
+				selfService.Store(r.FormValue("self_service") == "true")
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{})
+		case r.URL.Path == "/api/v1/fleet/software/titles/42" && r.Method == http.MethodGet:
+			version, body := "1.0.0", []byte("PKG-V1")
+			if swapped.Load() {
+				version, body = "2.0.0", []byte("PKG-V2")
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"software_title": map[string]any{
+					"id":     42,
+					"name":   "App",
+					"source": "pkg",
+					"software_package": map[string]any{
+						"title_id":     42,
+						"platform":     "darwin",
+						"version":      version,
+						"self_service": selfService.Load(),
+						"hash_sha256":  hex.EncodeToString(sumOf(body)),
+					},
+					"versions": []map[string]any{{"id": 1, "version": version}},
+				},
+			})
+		case r.URL.Path == "/api/v1/fleet/software/titles/42/available_for_install" && r.Method == http.MethodDelete:
+			w.WriteHeader(http.StatusNoContent)
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	const addr = "fleetdm_software_custom_package.test"
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: testAccSoftwareCustomPackageConfig(server.URL, oldPath),
+				Check:  resource.TestCheckResourceAttr(addr, "version", "1.0.0"),
+			},
+			{
+				Config: testAccSoftwareCustomPackageConfig(server.URL, newPath),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(addr, plancheck.ResourceActionUpdate),
+						plancheck.ExpectUnknownValue(addr, tfjsonpath.New("version")),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(addr, "version", "2.0.0"),
+					resource.TestCheckResourceAttr(addr, "package_sha256", hex.EncodeToString(sumOf([]byte("PKG-V2")))),
+				),
+			},
+			{
+				// Script-only change: version must stay known in the plan.
+				Config: testAccSoftwareCustomPackageConfigUpdated(server.URL, newPath),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectKnownValue(addr, tfjsonpath.New("version"), knownvalue.StringExact("2.0.0")),
+					},
+				},
+			},
+		},
+	})
+}
+
+// TestAccSoftwareCustomPackageResource_s3KeyChangeRefreshesVersion mirrors an
+// installer upgrade driven by a new S3 key with filename left unset: the plan
+// must leave version unknown and derive filename from the new key.
+func TestAccSoftwareCustomPackageResource_s3KeyChangeRefreshesVersion(t *testing.T) {
+	fleetdm.ResetS3ClientCache()
+	contentV1, contentV2 := []byte("S3PKG-V1"), []byte("S3PKG-V2")
+	shaV2 := hex.EncodeToString(sumOf(contentV2))
+
+	s3V1 := &s3Mock{content: contentV1, mode: s3ModeChecksumFullObject}
+	s3V2 := &s3Mock{content: contentV2, mode: s3ModeChecksumFullObject}
+	mux := http.NewServeMux()
+	mux.Handle("/test-bucket/app-1.0.0.pkg", s3V1.handler(t, "test-bucket/app-1.0.0.pkg"))
+	mux.Handle("/test-bucket/app-2.0.0.pkg", s3V2.handler(t, "test-bucket/app-2.0.0.pkg"))
+	s3Server := httptest.NewServer(mux)
+	defer s3Server.Close()
+
+	fleet := &fleetSWMockState{
+		titleID: 77, titleName: "App", titleVersion: "1.0.0",
+		versionBySHA: map[string]string{shaV2: "2.0.0"},
+	}
+	fleetServer := httptest.NewServer(fleetSoftwareHandler(t, fleet))
+	defer fleetServer.Close()
+
+	t.Setenv("AWS_ACCESS_KEY_ID", "test")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "test")
+
+	cfg := func(key string) string {
+		return fmt.Sprintf(`
+provider "fleetdm" {
+  server_address = %[1]q
+  api_key        = "test-token"
+  server_version = "4.95.0"
+}
+
+resource "fleetdm_software_custom_package" "s3" {
+  install_script = "echo install"
+  package_s3 = {
+    bucket       = "test-bucket"
+    key          = %[3]q
+    region       = "us-east-1"
+    endpoint_url = %[2]q
+  }
+}
+`, fleetServer.URL, s3Server.URL, key)
+	}
+
+	const addr = "fleetdm_software_custom_package.s3"
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg("app-1.0.0.pkg"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(addr, "version", "1.0.0"),
+					resource.TestCheckResourceAttr(addr, "filename", "app-1.0.0.pkg"),
+				),
+			},
+			{
+				Config: cfg("app-2.0.0.pkg"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectUnknownValue(addr, tfjsonpath.New("version")),
+						plancheck.ExpectKnownValue(addr, tfjsonpath.New("filename"), knownvalue.StringExact("app-2.0.0.pkg")),
+						plancheck.ExpectKnownValue(addr, tfjsonpath.New("package_sha256"), knownvalue.StringExact(shaV2)),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(addr, "version", "2.0.0"),
+					resource.TestCheckResourceAttr(addr, "filename", "app-2.0.0.pkg"),
+					func(*terraform.State) error {
+						fleet.mu.Lock()
+						defer fleet.mu.Unlock()
+						if fleet.patchBinaryCount != 1 || fleet.lastFilename != "app-2.0.0.pkg" {
+							return fmt.Errorf("want 1 binary PATCH as app-2.0.0.pkg, got %d as %q", fleet.patchBinaryCount, fleet.lastFilename)
+						}
+						return nil
+					},
+				),
+			},
+		},
+	})
+}
+
+// unchangedPackageServer is a fake Fleet whose stored binary is always PKG-V1.
+func unchangedPackageServer() *httptest.Server {
+	sha := hex.EncodeToString(sumOf([]byte("PKG-V1")))
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/api/v1/fleet/software/package" && r.Method == http.MethodPost:
+			_ = json.NewEncoder(w).Encode(map[string]any{"software_package": map[string]any{"title_id": 42, "team_id": 0}})
+		case r.URL.Path == "/api/v1/fleet/software/titles/42/package" && r.Method == http.MethodPatch:
+			_ = json.NewEncoder(w).Encode(map[string]any{})
+		case r.URL.Path == "/api/v1/fleet/software/titles/42" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{"software_title": map[string]any{
+				"id": 42, "name": "App", "source": "pkg",
+				"software_package": map[string]any{"title_id": 42, "platform": "darwin", "version": "1.0.0", "hash_sha256": sha},
+				"versions":         []map[string]any{{"id": 1, "version": "1.0.0"}},
+			}})
+		case r.URL.Path == "/api/v1/fleet/software/titles/42/available_for_install" && r.Method == http.MethodDelete:
+			w.WriteHeader(http.StatusNoContent)
+		case r.URL.Path == "/api/v1/fleet/version":
+			_, _ = w.Write([]byte(`{"version":"4.95.0"}`))
+		case r.URL.Path == "/api/v1/fleet/fleets/0/policies" && r.Method == http.MethodGet:
+			_ = json.NewEncoder(w).Encode(map[string]any{"policies": []map[string]any{}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+}
+
+func unchangedPackageConfig(url, src string) string {
+	return fmt.Sprintf(`
+provider "fleetdm" {
+  server_address = %q
+  api_key        = "test-token"
+  server_version = "4.95.0"
+}
+
+resource "fleetdm_software_custom_package" "test" {
+  %s
+  install_script = "echo install"
+}
+`, url, src)
+}
+
+// TestAccSoftwareCustomPackageResource_unresolvedSHANoDiff guards against a
+// perpetual diff when the SHA can't be resolved at plan time: no source in
+// config, or the local file missing on the machine running plan.
+func TestAccSoftwareCustomPackageResource_unresolvedSHANoDiff(t *testing.T) {
+	pkgPath := filepath.Join(t.TempDir(), "app.pkg")
+	if err := os.WriteFile(pkgPath, []byte("PKG-V1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	server := unchangedPackageServer()
+	defer server.Close()
+
+	withPath := unchangedPackageConfig(server.URL, fmt.Sprintf("package_path = %q", pkgPath))
+	noSource := unchangedPackageConfig(server.URL, `filename = "app.pkg"`)
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: withPath},
+			{PreConfig: func() { _ = os.Remove(pkgPath) }, Config: withPath, PlanOnly: true},
+			{Config: noSource, PlanOnly: true, ExpectNonEmptyPlan: true},
+			{Config: noSource},
+			{Config: noSource, PlanOnly: true},
+		},
+	})
+}
+
+// TestAccSoftwareCustomPackageResource_pinnedSHAMismatch rejects at plan time
+// a configured package_sha256 that doesn't match the package source.
+func TestAccSoftwareCustomPackageResource_pinnedSHAMismatch(t *testing.T) {
+	pkgPath := filepath.Join(t.TempDir(), "app.pkg")
+	if err := os.WriteFile(pkgPath, []byte("PKG-V1"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	server := unchangedPackageServer()
+	defer server.Close()
+
+	src := fmt.Sprintf("package_path = %q\n  package_sha256 = %q", pkgPath, hex.EncodeToString(sumOf([]byte("OTHER"))))
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config:      unchangedPackageConfig(server.URL, src),
+				ExpectError: regexp.MustCompile(`package_sha256 does not match the package source`),
 			},
 		},
 	})

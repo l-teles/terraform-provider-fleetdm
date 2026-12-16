@@ -21,7 +21,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/l-teles/terraform-provider-fleetdm/internal/fleetdm"
 )
 
@@ -350,6 +352,8 @@ type fleetSWMockState struct {
 	titleName        string
 	displayName      string
 	titleVersion     string
+	versionBySHA     map[string]string // version Fleet reports per stored binary; falls back to titleVersion
+	lastFilename     string            // filename of the last uploaded or replaced binary
 }
 
 // fleetSoftwareHandler returns an http.HandlerFunc that emulates the subset of
@@ -409,6 +413,9 @@ func fleetSoftwareHandler(t *testing.T, state *fleetSWMockState) http.HandlerFun
 				return
 			}
 			if files := r.MultipartForm.File["software"]; len(files) == 1 {
+				state.mu.Lock()
+				state.lastFilename = files[0].Filename
+				state.mu.Unlock()
 				f, err := files[0].Open()
 				if err != nil {
 					t.Errorf("open uploaded file on PATCH: %v", err)
@@ -432,6 +439,10 @@ func fleetSoftwareHandler(t *testing.T, state *fleetSWMockState) http.HandlerFun
 		case r.URL.Path == titleIDPath && r.Method == "GET":
 			state.mu.Lock()
 			sha := state.currentSHA
+			version := state.titleVersion
+			if v, ok := state.versionBySHA[sha]; ok {
+				version = v
+			}
 			state.mu.Unlock()
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"software_title": map[string]any{
@@ -447,7 +458,7 @@ func fleetSoftwareHandler(t *testing.T, state *fleetSWMockState) http.HandlerFun
 						"hash_sha256": sha,
 					},
 					"versions": []map[string]any{
-						{"id": 1, "version": state.titleVersion, "hosts_count": 0},
+						{"id": 1, "version": version, "hosts_count": 0},
 					},
 				},
 			})
@@ -481,7 +492,10 @@ func TestAccSoftwarePackageResource_s3(t *testing.T) {
 	shaV2 := hex.EncodeToString(sumOf(contentV2))
 
 	s3 := &s3Mock{content: contentV1, mode: s3ModeChecksumFullObject}
-	fleet := &fleetSWMockState{currentSHA: shaV1, titleID: 55, titleName: "test.pkg", displayName: "Test S3 Package", titleVersion: "1.0.0"}
+	fleet := &fleetSWMockState{
+		currentSHA: shaV1, titleID: 55, titleName: "test.pkg", displayName: "Test S3 Package", titleVersion: "1.0.0",
+		versionBySHA: map[string]string{shaV2: "2.0.0"},
+	}
 
 	s3Server := httptest.NewServer(s3.handler(t, "test-bucket/test.pkg"))
 	defer s3Server.Close()
@@ -553,9 +567,16 @@ func TestAccSoftwarePackageResource_s3(t *testing.T) {
 					s3.setContent(contentV2)
 				},
 				Config: testAccSoftwarePackageResourceConfig_s3(fleetServer.URL, s3Server.URL),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectUnknownValue("fleetdm_software_package.s3_test", tfjsonpath.New("version")),
+					},
+				},
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("fleetdm_software_package.s3_test", "title_id", "55"),
 					resource.TestCheckResourceAttr("fleetdm_software_package.s3_test", "package_sha256", shaV2),
+					// Fleet reports the new binary's version; the plan must not pin the old one.
+					resource.TestCheckResourceAttr("fleetdm_software_package.s3_test", "version", "2.0.0"),
 					func(s *terraform.State) error {
 						uploadsNow, deletesNow, patchesNow := snapshotFleet(fleet)
 						if uploadsNow != 1 {
