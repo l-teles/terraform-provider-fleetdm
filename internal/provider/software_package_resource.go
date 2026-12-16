@@ -471,54 +471,31 @@ func (r *softwarePackageResource) ModifyPlan(ctx context.Context, req resource.M
 		return
 	}
 
-	// Try the cheap path first: HeadObject for S3, file hash for package_path.
-	sha, _, requiresDownload, diags := resolveRemoteSHA(ctx, &plan, true)
-
-	// Local-file errors are emitted by resolveRemoteSHA as errors. During plan
-	// we want them as warnings instead (the file may not exist yet on this
-	// machine even though it will at apply time). S3 errors stay as errors so
-	// the user sees them at plan time when they're real.
-	hasLocalPath := !plan.PackagePath.IsNull() && !plan.PackagePath.IsUnknown() && plan.PackagePath.ValueString() != ""
-	if diags.HasError() && hasLocalPath {
-		for _, d := range diags.Errors() {
-			resp.Diagnostics.AddWarning(d.Summary(), d.Detail())
-		}
-		// Don't append warnings on top.
-		return
-	}
-	resp.Diagnostics.Append(diags...)
-	if resp.Diagnostics.HasError() {
-		return
-	}
-
-	if requiresDownload {
-		// Fall back to the body-download path. This is today's behavior for
-		// S3 objects with no SHA available.
-		_, downloadedSHA, err := readPackageContentForUpload(ctx, &plan)
-		if err != nil {
-			// S3 errors during plan can be transient (credentials not resolved
-			// yet, etc.) — silently suppress, the apply will surface them.
-			return
-		}
-		sha = downloadedSHA
-	}
-
-	if sha == "" {
-		return
-	}
-
-	// Only set computed SHA if the user didn't explicitly configure package_sha256.
-	var config softwarePackageResourceModel
+	var config, state softwarePackageResourceModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	hasState := !req.State.Raw.IsNull()
+	if hasState {
+		resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	}
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if !config.PackageSHA256.IsNull() && !config.PackageSHA256.IsUnknown() {
-		// User explicitly set package_sha256 — respect their value.
+
+	resp.Diagnostics.Append(planInstallerSource(ctx, &plan, installerPlanFields{
+		SHA256:         &plan.PackageSHA256,
+		Name:           &plan.Name,
+		Version:        &plan.Version,
+		Platform:       &plan.Platform,
+		Filename:       &plan.Filename,
+		ConfigSHA256:   config.PackageSHA256,
+		ConfigPlatform: config.Platform,
+		ConfigFilename: config.Filename,
+		StateSHA256:    state.PackageSHA256,
+		HasState:       hasState,
+	})...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
-
-	plan.PackageSHA256 = types.StringValue(sha)
 	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
 }
 
@@ -1164,6 +1141,8 @@ func (r *softwarePackageResource) Update(ctx context.Context, req resource.Updat
 	if plan.DisplayName.IsUnknown() {
 		plan.DisplayName = state.DisplayName
 	}
+	carryInstallerFieldsFromState(ctx, &plan, &plan.PackageSHA256, &plan.Name, &plan.Version, &plan.Platform, &plan.Filename,
+		state.PackageSHA256, state.Name, state.Version, state.Platform, state.Filename)
 
 	if resp.Diagnostics.HasError() {
 		return
@@ -1477,13 +1456,7 @@ func (r *softwarePackageResource) replaceSoftwarePackage(ctx context.Context, ti
 		return false
 	}
 
-	plan.Name = types.StringValue(title.Name)
-	if v := installerVersion(title); v != "" {
-		plan.Version = types.StringValue(v)
-	}
-	if title.SoftwarePackage != nil && title.SoftwarePackage.Platform != "" {
-		plan.Platform = types.StringValue(title.SoftwarePackage.Platform)
-	}
+	applyReplacedTitle(&plan.Name, &plan.Version, &plan.Platform, title)
 	plan.PackageSHA256 = types.StringValue(sha)
 
 	return true
