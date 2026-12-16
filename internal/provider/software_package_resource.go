@@ -208,9 +208,10 @@ func (r *softwarePackageResource) Schema(_ context.Context, _ resource.SchemaReq
 				},
 			},
 			"package_sha256": schema.StringAttribute{
-				Description: "The SHA256 hash of the package in Fleet. Computed from the local file (package_path) or S3 object (package_s3) on create/update, or read from Fleet API. Can be set explicitly to avoid drift on import.",
-				Optional:    true,
-				Computed:    true,
+				Description: "The SHA256 hash of the package in Fleet. Computed from the local file (package_path) or S3 object (package_s3) on create/update, or read from Fleet API. " +
+					"Can be set explicitly to avoid drift on import; when the package source can be read at plan time, a value that doesn't match it is rejected. The package file must exist when `terraform plan` runs: a file that only appears or changes after plan fails the apply.",
+				Optional: true,
+				Computed: true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
