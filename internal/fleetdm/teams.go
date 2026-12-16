@@ -129,10 +129,12 @@ type AppleOSUpdates struct {
 	DeadlineDays *int64 `json:"deadline_days,omitempty"`
 }
 
-// WindowsUpdates represents Windows update settings.
+// WindowsUpdates represents Windows update settings. Both fields are always
+// sent: Fleet clears enforcement only when both are null, and 0 is a valid
+// deadline that forces updates immediately.
 type WindowsUpdates struct {
-	DeadlineDays    *int64 `json:"deadline_days,omitempty"`
-	GracePeriodDays *int64 `json:"grace_period_days,omitempty"`
+	DeadlineDays    *int64 `json:"deadline_days"`
+	GracePeriodDays *int64 `json:"grace_period_days"`
 }
 
 // TeamIntegrations represents team-level third-party integration settings.

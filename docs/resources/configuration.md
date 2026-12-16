@@ -162,7 +162,7 @@ Give an exact version Apple still publishes (for example `26.6.1`, not `26.6`) t
 - `windows_entra_tenant_ids` (Set of String) Microsoft Entra tenant IDs (GUIDs) allowed to enroll Windows hosts automatically. An empty set clears the list. Requires Windows MDM and Fleet Premium.
 - `windows_migration_enabled` (Boolean) Whether Fleet migrates Windows hosts from another MDM. Requires Windows MDM and Fleet Premium. Cannot be true together with `enable_turn_on_windows_mdm_manually`.
 - `windows_settings` (Attributes) Windows-specific MDM settings for hosts that are not assigned to a fleet. Configuration profiles are deliberately not exposed here; use the `fleetdm_configuration_profile` resource. Requires Fleet 4.91.0 or later; `enable_disk_encryption` and `require_bitlocker_pin` require Fleet 4.92.0 or later. Fleet only accepts a disk encryption change while Apple or Windows MDM is turned on, and enabling one needs the Fleet server private key to be configured. (see [below for nested schema](#nestedatt--mdm--windows_settings))
-- `windows_updates` (Attributes) Windows update enforcement for hosts that are not assigned to a fleet. Set both attributes to `0` to clear it. (see [below for nested schema](#nestedatt--mdm--windows_updates))
+- `windows_updates` (Attributes) Windows update enforcement for hosts that are not assigned to a fleet. Leave both attributes out (`windows_updates = {}`) to clear it; `0` is a valid deadline that forces updates and restarts immediately. Omitting the block leaves the setting unmanaged. (see [below for nested schema](#nestedatt--mdm--windows_updates))
 
 <a id="nestedatt--mdm--apple_account_provisioning"></a>
 ### Nested Schema for `mdm.apple_account_provisioning`

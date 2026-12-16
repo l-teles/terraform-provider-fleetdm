@@ -87,6 +87,7 @@ resource "fleetdm_fleet" "managed_laptops" {
     }
 
     # deadline_days (0-30) and grace_period_days (0-7) must be set together.
+    # Use `windows_updates = {}` to clear enforcement (0 is a real deadline).
     windows_updates = {
       deadline_days     = 7
       grace_period_days = 2

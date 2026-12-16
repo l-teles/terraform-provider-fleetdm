@@ -7,6 +7,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	"github.com/l-teles/terraform-provider-fleetdm/internal/fleetdm"
 )
 
 // mdmScope words the MDM settings sub-blocks that fleetdm_fleet and
@@ -191,10 +194,21 @@ func linuxSettingsAttribute(s mdmScope) schema.Attribute {
 	}
 }
 
+// refreshWindowsUpdates copies both values from Fleet, nulls included: a
+// declared block manages the pair, so an empty block (the clear) still shows
+// drift if the setting is turned back on outside Terraform.
+func refreshWindowsUpdates(m *fleetWindowsUpdatesModel, api *fleetdm.WindowsUpdates) {
+	if m == nil || api == nil {
+		return
+	}
+	m.DeadlineDays = types.Int64PointerValue(api.DeadlineDays)
+	m.GracePeriodDays = types.Int64PointerValue(api.GracePeriodDays)
+}
+
 func windowsUpdatesAttribute(s mdmScope) schema.Attribute {
 	return schema.SingleNestedAttribute{
-		Description:         "Windows update enforcement " + s.forScope + ". Set both attributes to 0 to clear it.",
-		MarkdownDescription: "Windows update enforcement " + s.forScope + ". Set both attributes to `0` to clear it.",
+		Description:         "Windows update enforcement " + s.forScope + ". Leave both attributes out (windows_updates = {}) to clear it; 0 is a valid deadline that forces updates and restarts immediately. Omitting the block leaves the setting unmanaged.",
+		MarkdownDescription: "Windows update enforcement " + s.forScope + ". Leave both attributes out (`windows_updates = {}`) to clear it; `0` is a valid deadline that forces updates and restarts immediately. Omitting the block leaves the setting unmanaged.",
 		Optional:            true,
 		Attributes: map[string]schema.Attribute{
 			"deadline_days": schema.Int64Attribute{

@@ -388,10 +388,7 @@ func refreshConfigurationMDM(m *configurationMDMModel, api *fleetdm.MDMConfig, d
 	refreshAppleOSUpdates(m.MacOSUpdates, api.MacOSUpdates)
 	refreshAppleOSUpdates(m.IOSUpdates, api.IOSUpdates)
 	refreshAppleOSUpdates(m.IPadOSUpdates, api.IPadOSUpdates)
-	if w, a := m.WindowsUpdates, api.WindowsUpdates; w != nil && a != nil {
-		w.DeadlineDays = refreshOptionalInt64Ptr(w.DeadlineDays, a.DeadlineDays)
-		w.GracePeriodDays = refreshOptionalInt64Ptr(w.GracePeriodDays, a.GracePeriodDays)
-	}
+	refreshWindowsUpdates(m.WindowsUpdates, api.WindowsUpdates)
 
 	m.WindowsMigrationEnabled = refreshOptionalBool(m.WindowsMigrationEnabled, api.WindowsMigrationEnabled)
 	m.EnableTurnOnWindowsMDMManually = refreshOptionalBool(m.EnableTurnOnWindowsMDMManually, api.EnableTurnOnWindowsMDMManually)

@@ -676,6 +676,21 @@ resource "fleetdm_fleet" "test" {
 }
 `, name)
 
+	cleared := provider + fmt.Sprintf(`
+resource "fleetdm_fleet" "test" {
+  name = %q
+
+  mdm = {
+    name_template = ""
+    macos_updates = {
+      minimum_version = ""
+      deadline        = ""
+    }
+    windows_updates = {}
+  }
+}
+`, name)
+
 	resource.Test(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
@@ -702,18 +717,39 @@ resource "fleetdm_fleet" "test" {
 				PlanOnly: true,
 			},
 			{
-				// The clear path: empty strings for the Apple settings, zeros
-				// for Windows, and an empty name template.
+				// The clear path: empty strings for the Apple settings, an
+				// empty block for Windows, and an empty name template.
+				Config: cleared,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("fleetdm_fleet.test", "mdm.name_template", ""),
+					resource.TestCheckResourceAttr("fleetdm_fleet.test", "mdm.macos_updates.minimum_version", ""),
+					resource.TestCheckResourceAttr("fleetdm_fleet.test", "mdm.macos_updates.deadline", ""),
+					resource.TestCheckNoResourceAttr("fleetdm_fleet.test", "mdm.windows_updates.deadline_days"),
+					resource.TestCheckNoResourceAttr("fleetdm_fleet.test", "mdm.windows_updates.grace_period_days"),
+					fake.checkWindowsUpdates(nil, nil),
+					// Dropped from the config, so dropped from state.
+					resource.TestCheckNoResourceAttr("fleetdm_fleet.test", "mdm.ios_updates.minimum_version"),
+					resource.TestCheckNoResourceAttr("fleetdm_fleet.test", "mdm.enable_recovery_lock_password"),
+				),
+			},
+			{
+				Config:   cleared,
+				PlanOnly: true,
+			},
+			{
+				// Re-enabled outside Terraform: the empty block is drift.
+				PreConfig:          func() { fake.setWindowsUpdates(3, 2) },
+				Config:             cleared,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+			},
+			{
+				// Zero is a real deadline, kept distinct from the clear.
 				Config: provider + fmt.Sprintf(`
 resource "fleetdm_fleet" "test" {
   name = %q
 
   mdm = {
-    name_template = ""
-    macos_updates = {
-      minimum_version = ""
-      deadline        = ""
-    }
     windows_updates = {
       deadline_days     = 0
       grace_period_days = 0
@@ -722,18 +758,42 @@ resource "fleetdm_fleet" "test" {
 }
 `, name),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr("fleetdm_fleet.test", "mdm.name_template", ""),
-					resource.TestCheckResourceAttr("fleetdm_fleet.test", "mdm.macos_updates.minimum_version", ""),
-					resource.TestCheckResourceAttr("fleetdm_fleet.test", "mdm.macos_updates.deadline", ""),
 					resource.TestCheckResourceAttr("fleetdm_fleet.test", "mdm.windows_updates.deadline_days", "0"),
 					resource.TestCheckResourceAttr("fleetdm_fleet.test", "mdm.windows_updates.grace_period_days", "0"),
-					// Dropped from the config, so dropped from state.
-					resource.TestCheckNoResourceAttr("fleetdm_fleet.test", "mdm.ios_updates.minimum_version"),
-					resource.TestCheckNoResourceAttr("fleetdm_fleet.test", "mdm.enable_recovery_lock_password"),
+					fake.checkWindowsUpdates(new(int64(0)), new(int64(0))),
 				),
 			},
 		},
 	})
+}
+
+// setWindowsUpdates stands in for a change made in the Fleet UI.
+func (f *fakeFleet) setWindowsUpdates(deadline, grace int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.state["mdm"].(map[string]any)["windows_updates"] = map[string]any{
+		"deadline_days":     float64(deadline),
+		"grace_period_days": float64(grace),
+	}
+}
+
+// checkWindowsUpdates asserts what the fake stored, nil meaning JSON null.
+func (f *fakeFleet) checkWindowsUpdates(deadline, grace *int64) resource.TestCheckFunc {
+	return func(*terraform.State) error {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		got := f.state["mdm"].(map[string]any)["windows_updates"].(map[string]any)
+		for key, want := range map[string]*int64{"deadline_days": deadline, "grace_period_days": grace} {
+			v := got[key]
+			switch {
+			case want == nil && v != nil:
+				return fmt.Errorf("windows_updates.%s = %v in Fleet, want null", key, v)
+			case want != nil && v != float64(*want):
+				return fmt.Errorf("windows_updates.%s = %v in Fleet, want %d", key, v, *want)
+			}
+		}
+		return nil
+	}
 }
 
 func TestAccFleetResource_integrationsMock(t *testing.T) {
@@ -1247,10 +1307,7 @@ resource "fleetdm_fleet" "test" {
   mdm = {
     windows_require_bitlocker_pin = false
     name_template                 = ""
-    windows_updates = {
-      deadline_days     = 0
-      grace_period_days = 0
-    }
+    windows_updates               = {}
   }
 
   features = {
@@ -1265,7 +1322,8 @@ resource "fleetdm_fleet" "test" {
 					resource.TestCheckNoResourceAttr("fleetdm_fleet.test", "webhook_settings.host_status_webhook.enable_host_status_webhook"),
 					resource.TestCheckResourceAttr("fleetdm_fleet.test", "mdm.windows_require_bitlocker_pin", "false"),
 					resource.TestCheckResourceAttr("fleetdm_fleet.test", "mdm.name_template", ""),
-					resource.TestCheckResourceAttr("fleetdm_fleet.test", "mdm.windows_updates.deadline_days", "0"),
+					resource.TestCheckNoResourceAttr("fleetdm_fleet.test", "mdm.windows_updates.deadline_days"),
+					resource.TestCheckNoResourceAttr("fleetdm_fleet.test", "mdm.windows_updates.grace_period_days"),
 					resource.TestCheckResourceAttr("fleetdm_fleet.test", "features.historical_data.vulnerabilities", "true"),
 					resource.TestCheckNoResourceAttr("fleetdm_fleet.test", "integrations.conditional_access_enabled"),
 				),
@@ -1283,6 +1341,58 @@ resource "fleetdm_fleet" "test" {
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"webhook_settings", "mdm", "integrations", "features"},
 			},
+		},
+	})
+}
+
+// TestAccFleetResource_windowsUpdatesToCustomProfileLive moves a fleet from the
+// built-in Windows update enforcement to a custom Update CSP profile in one
+// apply. Fleet rejects that profile while the built-in setting is configured,
+// so this only passes if the empty block really clears it.
+func TestAccFleetResource_windowsUpdatesToCustomProfileLive(t *testing.T) {
+	name := "tf-acc-test-" + acctest.RandStringFromCharSet(10, acctest.CharSetAlphaNum)
+	config := func(windowsUpdates, profile string) string {
+		return providerConfig() + fmt.Sprintf(`
+resource "fleetdm_fleet" "test" {
+  name = %q
+  mdm = {
+    windows_updates = %s
+  }
+}
+%s`, name, windowsUpdates, profile)
+	}
+	profile := `
+resource "fleetdm_configuration_profile" "updates" {
+  name    = "tf-acc-windows-updates"
+  team_id = fleetdm_fleet.test.id
+  profile_content = <<-EOT
+    <Replace>
+      <Item>
+        <Meta><Format xmlns="syncml:metinf">int</Format></Meta>
+        <Target><LocURI>./Device/Vendor/MSFT/Policy/Config/Update/AllowMUUpdateService</LocURI></Target>
+        <Data>1</Data>
+      </Item>
+    </Replace>
+  EOT
+}
+`
+
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: config(`{ deadline_days = 3, grace_period_days = 2 }`, ""),
+				Check:  resource.TestCheckResourceAttr("fleetdm_fleet.test", "mdm.windows_updates.deadline_days", "3"),
+			},
+			{
+				Config: config(`{}`, profile),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckNoResourceAttr("fleetdm_fleet.test", "mdm.windows_updates.deadline_days"),
+					resource.TestCheckResourceAttrSet("fleetdm_configuration_profile.updates", "profile_uuid"),
+				),
+			},
+			{Config: config(`{}`, profile), PlanOnly: true},
 		},
 	})
 }
