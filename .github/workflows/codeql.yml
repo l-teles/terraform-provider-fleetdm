@@ -34,7 +34,7 @@ jobs:
               with:
                   go-version-file: "go.mod"
                   cache: true
-            - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+            - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
               with:
                   languages: go
                   build-mode: manual
@@ -43,4 +43,4 @@ jobs:
             # go.mod, including the package-less tools module. A plain build is
             # all the extractor needs.
             - run: go build ./...
-            - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+            - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
